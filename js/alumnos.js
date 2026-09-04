@@ -149,6 +149,7 @@ function renderizarTabla() {
         const vigencia = alumno._vigencia;
         const estadoLogico = alumno._estadoLogico;
         const claseDisp = alumno.clase_disponible ? '<br><small class="text-accent" style="white-space: nowrap;">(+1 clase)</small>' : '';
+        const nombreSafe = alumno.nombre_completo.replace(/'/g, "\\'");
 
         let badgeClass = 'sin-plan';
         if (estadoLogico === 'activo') badgeClass = 'activo';
@@ -162,7 +163,8 @@ function renderizarTabla() {
             <td><span class="badge ${badgeClass}">${vigencia.estado}</span></td>
             <td>${vigencia.dias > 0 ? vigencia.dias + ' días' : '-'}</td>
             <td>
-                <button class="btn-small" onclick="abrirModalPago('${alumno.id}', '${alumno.nombre_completo}', '${alumno.fecha_vigencia_hasta || ''}')">Cobrar</button>
+                <button class="btn-small" onclick="abrirModalPago('${alumno.id}', '${nombreSafe}', '${alumno.fecha_vigencia_hasta || ''}')">Cobrar</button>
+                <button class="btn-small" style="margin-top:0.4rem; background-color: #555;" onclick="editarUltimoPago('${alumno.id}', '${nombreSafe}')">Editar pago</button>
             </td>
         `;
         tbody.appendChild(tr);

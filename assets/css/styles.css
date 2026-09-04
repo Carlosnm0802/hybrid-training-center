@@ -391,3 +391,196 @@ input:focus, select:focus {
     text-decoration: none;
 }
 
+/* Directorio de alumnos */
+.alumnos-page {
+    max-width: 1440px;
+    padding-top: 1rem;
+}
+
+.directory-card {
+    max-width: none;
+    padding: 2.25rem;
+    background: linear-gradient(145deg, #303030 0%, var(--surface-color) 58%);
+    border-color: #505050;
+}
+
+.directory-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 2rem;
+    padding-bottom: 1.75rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.directory-kicker {
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    font-weight: bold;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    margin-bottom: 0.35rem;
+}
+
+.directory-title {
+    font-size: 1.8rem;
+    letter-spacing: 0.01em;
+}
+
+.directory-subtitle {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    margin-top: 0.3rem;
+}
+
+.directory-filters {
+    display: grid;
+    grid-template-columns: minmax(260px, 1.5fr) minmax(150px, 0.8fr) minmax(150px, 0.8fr);
+    gap: 0.75rem;
+    width: min(100%, 680px);
+}
+
+.filter-control {
+    margin: 0;
+}
+
+.filter-control label {
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    font-weight: bold;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.35rem;
+    text-transform: uppercase;
+}
+
+.filter-control input,
+.filter-control select {
+    min-height: 42px;
+    padding: 0.65rem 0.75rem;
+    width: 100%;
+}
+
+.table-shell {
+    overflow-x: auto;
+}
+
+.directory-card .data-table {
+    margin-top: 1.5rem;
+    font-size: 0.92rem;
+}
+
+.directory-card .data-table th {
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    padding: 0.8rem 1rem;
+    text-transform: uppercase;
+}
+
+.directory-card .data-table td {
+    min-height: 68px;
+    padding: 1rem;
+    vertical-align: middle;
+}
+
+.directory-card .data-table th:first-child,
+.directory-card .data-table td:first-child {
+    min-width: 240px;
+}
+
+.directory-card .data-table th:nth-child(2),
+.directory-card .data-table td:nth-child(2) {
+    min-width: 130px;
+}
+
+.directory-card .data-table th:nth-child(3),
+.directory-card .data-table td:nth-child(3) {
+    min-width: 150px;
+}
+
+.directory-card .data-table th:nth-child(4),
+.directory-card .data-table td:nth-child(4) {
+    min-width: 130px;
+}
+
+.directory-card .data-table th:nth-child(5),
+.directory-card .data-table td:nth-child(5) {
+    min-width: 140px;
+}
+
+.directory-card .data-table th:last-child,
+.directory-card .data-table td:last-child {
+    min-width: 225px;
+}
+
+.directory-card .data-table tbody tr {
+    transition: background-color 0.2s ease;
+}
+
+.directory-card .data-table td small {
+    color: var(--text-muted);
+    display: inline-block;
+    margin-top: 0.15rem;
+}
+
+.directory-card .data-table td:last-child {
+    white-space: nowrap;
+}
+
+.directory-card .btn-small {
+    min-width: 78px;
+    padding: 0.55rem 0.8rem;
+}
+
+.directory-card .btn-small + .btn-small {
+    margin-left: 0.4rem;
+    margin-top: 0 !important;
+}
+
+.pagination-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5rem;
+    margin-top: 1.75rem;
+}
+
+@media (max-width: 768px) {
+    .directory-header {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 1.25rem;
+    }
+
+    .directory-filters {
+        grid-template-columns: 1fr 1fr;
+        width: 100%;
+    }
+
+    .filter-search {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 600px) {
+    .alumnos-page {
+        padding: 1rem;
+    }
+
+    .directory-card {
+        padding: 1.25rem;
+    }
+
+    .directory-title {
+        font-size: 1.45rem;
+    }
+
+    .directory-filters {
+        grid-template-columns: 1fr;
+    }
+
+    .filter-search {
+        grid-column: auto;
+    }
+}
+

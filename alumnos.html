@@ -21,25 +21,32 @@
             <a href="#" id="logoutBtn" style="color: var(--accent-color); font-weight: bold;">Cerrar Sesión</a>
         </nav>
     </header>
-    <main>
+    <main class="alumnos-page">
         <!-- Lista de Alumnos (Paso 6B con Filtros) -->
-        <section class="card">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 1rem;">
-                <h2 class="text-accent" style="margin: 0;">Directorio de Alumnos</h2>
-                <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; width: 100%; max-width: 700px; justify-content: flex-end;">
-                    <div class="form-group" style="margin: 0; flex: 1; min-width: 150px;">
-                        <input type="text" id="filtroTexto" placeholder="Buscar por nombre..." style="padding: 0.4rem; font-size: 0.9rem; width: 100%;">
+        <section class="card directory-card">
+            <div class="directory-header">
+                <div>
+                    <p class="directory-kicker">Gestión de membresías</p>
+                    <h2 class="text-accent directory-title">Directorio de Alumnos</h2>
+                    <p class="directory-subtitle">Consulta vigencias, planes y pagos registrados.</p>
+                </div>
+                <div class="directory-filters" aria-label="Filtros del directorio">
+                    <div class="form-group filter-control filter-search">
+                        <label for="filtroTexto">Buscar alumno</label>
+                        <input type="text" id="filtroTexto" placeholder="Nombre completo...">
                     </div>
-                    <div class="form-group" style="margin: 0; min-width: 130px;">
-                        <select id="filtroModalidad" style="padding: 0.4rem; font-size: 0.9rem; width: 100%;">
+                    <div class="form-group filter-control">
+                        <label for="filtroModalidad">Modalidad</label>
+                        <select id="filtroModalidad">
                             <option value="todos">Todas</option>
                             <option value="boxeo">Boxeo</option>
                             <option value="hibrido">Híbrido</option>
                             <option value="combo">Combo</option>
                         </select>
                     </div>
-                    <div class="form-group" style="margin: 0; min-width: 130px;">
-                        <select id="filtroEstado" style="padding: 0.4rem; font-size: 0.9rem; width: 100%;">
+                    <div class="form-group filter-control">
+                        <label for="filtroEstado">Estado</label>
+                        <select id="filtroEstado">
                             <option value="todos">Todos</option>
                             <option value="activo">Activos</option>
                             <option value="vencido">Vencidos</option>
@@ -48,7 +55,7 @@
                     </div>
                 </div>
             </div>
-            <div style="overflow-x: auto;">
+            <div class="table-shell">
                 <table class="data-table" id="tablaAlumnos">
                     <thead>
                         <tr>
@@ -56,7 +63,7 @@
                             <th style="text-align: left;">Modalidad</th>
                             <th style="text-align: left;">Plan</th>
                             <th style="text-align: left;">Estado</th>
-                            <th style="text-align: left;">Días Rest.</th>
+                            <th style="text-align: left;">Días restantes</th>
                             <th style="text-align: left;">Acciones</th>
                         </tr>
                     </thead>
@@ -67,13 +74,13 @@
             </div>
             
             <!-- Paginación -->
-            <div id="paginacionContainer" style="display: flex; justify-content: center; align-items: center; gap: 1.5rem; margin-top: 1.5rem;">
+            <div id="paginacionContainer" class="pagination-container">
                 <!-- Generado por JS -->
             </div>
         </section>
     </main>
 
-    <!-- Modal de Pago (Paso 5) -->
+    <!-- Modal de Pago -->
     <div id="modalPago" class="modal">
         <div class="modal-content card">
             <span class="close-modal" id="closeModalPago">&times;</span>
@@ -109,6 +116,47 @@
                 
                 <div id="pagoMsg" style="display:none; font-weight: bold;" class="mb-2"></div>
                 <button type="submit" class="btn" id="btnProcesarPago">Procesar Pago</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Edicion de Pago -->
+    <div id="modalEditarPago" class="modal">
+        <div class="modal-content card">
+            <span class="close-modal" id="closeModalEditarPago">&times;</span>
+            <h2 class="mb-2 text-accent">Editar Ultimo Pago</h2>
+            <p id="editarPagoAlumnoNombre" class="mb-2" style="font-weight: bold; font-size: 1.1rem;"></p>
+            <p id="editarPagoFolio" class="text-muted mb-2" style="font-size: 0.9rem;"></p>
+
+            <form id="formEditarPago">
+                <input type="hidden" id="editarPagoId">
+                <input type="hidden" id="editarAlumnoId">
+                <input type="hidden" id="editarFechaPago">
+
+                <div class="form-group" style="background: rgba(211, 47, 47, 0.1); padding: 1rem; border-radius: 4px; border: 1px solid var(--accent-color); margin-bottom: 1rem;">
+                    <label style="margin: 0; display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                        <input type="checkbox" id="editarCheckInscripcion">
+                        <span><strong>Inscripcion ($150 MXN)</strong></span>
+                    </label>
+                </div>
+
+                <div class="form-group">
+                    <label for="editarPagoPlan">Seleccionar Plan</label>
+                    <select id="editarPagoPlan" required>
+                        <option value="" disabled>Elige un plan...</option>
+                        <option value="clase" data-precio="50">Clase suelta ($50 MXN)</option>
+                        <option value="semana" data-precio="150">Semana ($150 MXN)</option>
+                        <option value="mensual" data-precio="450">Mensualidad ($450 MXN)</option>
+                        <option value="combo" data-precio="500">Combo Mensual ($500 MXN)</option>
+                    </select>
+                </div>
+
+                <div class="form-group mt-2 mb-2" style="background-color: var(--bg-color); padding: 1rem; border-radius: 4px; text-align: center;">
+                    <h3 style="margin:0;">Nuevo total: <span id="editarPagoTotal" class="text-accent">$0.00 MXN</span></h3>
+                </div>
+
+                <div id="editarPagoMsg" style="display:none; font-weight: bold;" class="mb-2"></div>
+                <button type="submit" class="btn" id="btnGuardarEdicionPago">Guardar Cambios</button>
             </form>
         </div>
     </div>

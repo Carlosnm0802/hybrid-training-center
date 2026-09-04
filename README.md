@@ -201,3 +201,19 @@ Vinculada a `auth.users` de Supabase.
 - El check-in de un alumno vencido muestra alerta pero no bloquea la acción.
 - El código JS está separado por módulo (auth, alumnos, pagos, checkin) — nada de un solo archivo gigante.
 - Las políticas de Row Level Security (RLS) de Supabase están activas: sin sesión válida, no se puede leer ni escribir en ninguna tabla.
+
+---
+
+## 11. Estado actual de implementación (actualizado)
+
+✅ Ya implementado:
+- Login con Supabase Auth y protección de rutas.
+- Alta de alumnos + listado con filtros, paginación y cobro desde el listado.
+- Registro de pagos con conceptos combinados (inscripción + plan) y cálculo de vigencia.
+- Edición del último pago registrado por alumno (actualiza monto/conceptos y marca `editado=true`).
+- Check-in con alerta visual y registro de `alerta_mostrada` cuando aplica.
+- Dashboard operativo (alumnos, check-ins, ingresos y distribución por modalidad).
+
+⚠️ Requisito técnico nuevo para folios seguros:
+- El alta de pagos ahora usa la función SQL `public.crear_pago_htc(...)` para generar folios sin colisiones.
+- Es obligatorio ejecutar `supabase_schema.sql` actualizado en el proyecto Supabase antes de registrar nuevos pagos.

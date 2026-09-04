@@ -20,9 +20,9 @@ function calcularDiasRestantes(fechaHasta) {
     return { estado: 'Activo', dias: diffDays };
 }
 
-// Calcula la nueva fecha de vigencia a partir de hoy según el plan
-function calcularNuevaVigencia(tipoPlan) {
-    const hoy = new Date();
+// Calcula la nueva fecha de vigencia segun el plan y una fecha base
+function calcularNuevaVigencia(tipoPlan, fechaBase = new Date()) {
+    const hoy = new Date(fechaBase);
     
     if (tipoPlan === 'clase') return null; // La clase suelta no da vigencia en días
     
@@ -33,6 +33,20 @@ function calcularNuevaVigencia(tipoPlan) {
     }
     
     return hoy.toISOString().split('T')[0]; // Formato YYYY-MM-DD
+}
+
+function normalizarTipoPlan(conceptos = []) {
+    const plan = conceptos.find((item) => {
+        if (!item || !item.concepto) return false;
+        const concepto = String(item.concepto).toLowerCase();
+        return ['clase', 'semana', 'mensual', 'mensualidad', 'combo'].includes(concepto);
+    });
+
+    if (!plan) return null;
+
+    const concepto = String(plan.concepto).toLowerCase();
+    if (concepto === 'mensualidad') return 'mensual';
+    return concepto;
 }
 
 // Formateador de moneda

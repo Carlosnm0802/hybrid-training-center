@@ -36,8 +36,6 @@ CREATE TABLE public.alumnos (
 -- ==========================================
 -- TABLA: pagos
 -- ==========================================
--- NOTA: Para el folio en esta fase usaremos un TEXT que la app calcula (max + 1)
--- En el futuro se recomienda crear una SEQUENCE nativa de postgres para evitar colisiones.
 CREATE TABLE public.pagos (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     folio TEXT NOT NULL UNIQUE,
@@ -49,6 +47,77 @@ CREATE TABLE public.pagos (
     registrado_por UUID NOT NULL REFERENCES public.usuarios(id),
     editado BOOLEAN DEFAULT FALSE
 );
+
+-- Secuencia de folios (evita colisiones en cobros concurrentes)
+CREATE SEQUENCE IF NOT EXISTS public.pagos_folio_seq START 1;
+
+-- Ajustar la secuencia al mayor folio existente (soporta bases ya pobladas)
+SELECT setval(
+    'public.pagos_folio_seq',
+    COALESCE(
+        (
+            SELECT MAX(CAST(SPLIT_PART(folio, '-', 2) AS INTEGER))
+            FROM public.pagos
+            WHERE folio ~ '^HTC-[0-9]+$'
+        ),
+        1
+    ),
+    COALESCE(
+        (
+            SELECT MAX(CAST(SPLIT_PART(folio, '-', 2) AS INTEGER))
+            FROM public.pagos
+            WHERE folio ~ '^HTC-[0-9]+$'
+        ),
+        0
+    ) > 0
+);
+
+-- RPC transaccional para crear pagos con folio unico
+CREATE OR REPLACE FUNCTION public.crear_pago_htc(
+    p_alumno_id UUID,
+    p_conceptos JSONB,
+    p_monto_total NUMERIC,
+    p_metodo_pago TEXT,
+    p_registrado_por UUID
+)
+RETURNS TEXT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $func$
+DECLARE
+    next_num INTEGER;
+    folio_generado TEXT;
+BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION 'Sesion no valida para registrar pago';
+    END IF;
+
+    next_num := nextval('public.pagos_folio_seq');
+    folio_generado := 'HTC-' || LPAD(next_num::TEXT, 5, '0');
+
+    INSERT INTO public.pagos (
+        folio,
+        alumno_id,
+        conceptos,
+        monto_total,
+        metodo_pago,
+        registrado_por
+    ) VALUES (
+        folio_generado,
+        p_alumno_id,
+        p_conceptos,
+        p_monto_total,
+        COALESCE(p_metodo_pago, 'efectivo'),
+        p_registrado_por
+    );
+
+    RETURN folio_generado;
+END;
+$func$;
+
+REVOKE ALL ON FUNCTION public.crear_pago_htc(UUID, JSONB, NUMERIC, TEXT, UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.crear_pago_htc(UUID, JSONB, NUMERIC, TEXT, UUID) TO authenticated;
 
 -- ==========================================
 -- TABLA: checkins

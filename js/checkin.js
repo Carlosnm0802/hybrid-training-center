@@ -41,6 +41,7 @@ async function buscarAlumnos(texto) {
         data.forEach(alumno => {
             const vigencia = calcularDiasRestantes(alumno.fecha_vigencia_hasta);
             const tieneClase = alumno.clase_disponible;
+            const nombreSafe = alumno.nombre_completo.replace(/'/g, "\\'");
             
             let estadoLogico = 'sin-plan';
             if (vigencia.estado === 'Activo' || vigencia.estado === 'Vence hoy') estadoLogico = 'activo';
@@ -71,7 +72,7 @@ async function buscarAlumnos(texto) {
                             <h3 style="margin:0;">${alumno.nombre_completo}</h3>
                             <p class="text-muted" style="margin:0; text-transform: capitalize;">Modalidad: ${alumno.modalidad}</p>
                         </div>
-                        <button class="btn" style="padding: 0.5rem 2rem;" onclick="registrarCheckin('${alumno.id}', '${alumno.nombre_completo}', ${tieneClase}, '${estadoLogico}')">Dar Acceso</button>
+                        <button class="btn" style="padding: 0.5rem 2rem;" onclick="registrarCheckin('${alumno.id}', '${nombreSafe}', ${tieneClase}, '${estadoLogico}')">Dar Acceso</button>
                     </div>
                 </div>
             `;
@@ -100,12 +101,15 @@ window.registrarCheckin = async function(alumnoId, nombre, tieneClase, estadoLog
         const { data: { user } } = await supabaseClient.auth.getUser();
         if (!user) throw new Error("No hay sesión activa para registrar el check-in.");
         
+        const mostrarAlerta = (estadoLogico === 'vencido' || estadoLogico === 'sin-plan') && !tieneClase;
+
         // 2. Registrar en la tabla checkins
         const { error: insertError } = await supabaseClient
             .from('checkins')
             .insert([{ 
                 alumno_id: alumnoId,
-                registrado_por: user.id
+                registrado_por: user.id,
+                alerta_mostrada: mostrarAlerta
             }]);
             
         if (insertError) throw insertError;
@@ -153,7 +157,7 @@ async function cargarUltimosCheckins() {
         if (error) throw error;
         
         if (data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted">No hay accesos el día de hoy.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted">No hay accesos recientes.</td></tr>';
             return;
         }
         
