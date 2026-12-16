@@ -1,3 +1,7 @@
+-- ⚠️ OBSOLETO (DOC-03): ya no edites este archivo.
+-- La fuente de verdad del esquema es supabase/migrations/. Cada cambio de BD va en una migración nueva.
+-- Se conserva solo como referencia histórica de la v1.
+
 -- ==========================================
 -- Esquema de Base de Datos - Hybrid Training Center
 -- ==========================================
