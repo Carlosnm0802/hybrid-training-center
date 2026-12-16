@@ -217,3 +217,18 @@ Vinculada a `auth.users` de Supabase.
 ⚠️ Requisito técnico nuevo para folios seguros:
 - El alta de pagos ahora usa la función SQL `public.crear_pago_htc(...)` para generar folios sin colisiones.
 - Es obligatorio ejecutar `supabase_schema.sql` actualizado en el proyecto Supabase antes de registrar nuevos pagos.
+
+## 12. Desarrollo local
+
+Requisitos: Docker Desktop abierto y Node 18 o superior.
+
+| Comando | Qué hace |
+|---|---|
+| `npx supabase start` | Levanta la base de datos local con las migraciones de `supabase/migrations/`. Studio en http://127.0.0.1:54323 |
+| `npx supabase db reset` | Borra la base de datos local y la reconstruye solo con las migraciones |
+| `npx supabase stop` | Apaga los contenedores (los datos se conservan) |
+
+- Los servicios que HTC no usa (realtime, storage, correo local, edge functions y analytics) están desactivados en `supabase/config.jsonc`.
+- Las llaves que imprime `supabase start` son las predeterminadas de cualquier instalación local: no sirven en producción y no se suben al repo.
+- El Studio local no tiene contraseña y queda visible en tu red: no lo dejes corriendo en redes públicas.
+- Todo cambio de base de datos va en una migración nueva (`npx supabase migration new <nombre>`), y se prueba con `db reset` antes del PR.
