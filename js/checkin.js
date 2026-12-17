@@ -1,6 +1,32 @@
 let debounceTimer;
 
+// Alumnos de la última búsqueda, por id: { alumno, tieneClase, estadoLogico }.
+// El botón "Dar Acceso" solo lleva data-id; los datos se toman de aquí.
+let alumnosPorId = new Map();
+
 document.addEventListener('DOMContentLoaded', () => {
+    // Delegación: un solo listener para los botones que se pintan en resultados
+    // (sin onclick inline).
+    const resultados = document.getElementById('resultadosCheckin');
+    if (resultados) {
+        resultados.addEventListener('click', (e) => {
+            const boton = e.target.closest('button[data-accion]');
+            if (!boton || !resultados.contains(boton)) return;
+
+            if (boton.dataset.accion === 'checkin') {
+                const item = alumnosPorId.get(boton.dataset.id);
+                if (!item) return;
+                registrarCheckin(item.alumno.id, item.alumno.nombre_completo, item.tieneClase, item.estadoLogico);
+            } else if (boton.dataset.accion === 'siguiente') {
+                const buscador = document.getElementById('buscadorCheckin');
+                buscador.value = '';
+                resultados.innerHTML = '';
+                buscador.focus();
+            }
+        });
+    }
+
+
     const buscador = document.getElementById('buscadorCheckin');
     if (buscador) {
         buscador.addEventListener('input', (e) => {
@@ -38,11 +64,11 @@ async function buscarAlumnos(texto) {
         }
         
         let html = '';
+        const nuevosAlumnos = new Map();
         data.forEach(alumno => {
             const vigencia = calcularDiasRestantes(alumno.fecha_vigencia_hasta);
             const tieneClase = alumno.clase_disponible;
-            const nombreSafe = alumno.nombre_completo.replace(/'/g, "\\'");
-            
+
             let estadoLogico = 'sin-plan';
             if (vigencia.estado === 'Activo' || vigencia.estado === 'Vence hoy') estadoLogico = 'activo';
             if (vigencia.estado === 'Vencido') estadoLogico = 'vencido';
@@ -63,21 +89,24 @@ async function buscarAlumnos(texto) {
                 colorBorde = '#4CAF50'; // Verde (vigente)
                 alertaTxt = '<div style="color: #4CAF50; font-weight: bold; margin-bottom: 0.5rem;">✅ Plan Vigente (' + vigencia.dias + ' días rest.)</div>';
             }
-            
+
+            nuevosAlumnos.set(String(alumno.id), { alumno, tieneClase, estadoLogico });
+
             html += `
                 <div style="border: 2px solid ${colorBorde}; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; background-color: rgba(255,255,255,0.02);">
                     ${alertaTxt}
                     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
                         <div>
-                            <h3 style="margin:0;">${alumno.nombre_completo}</h3>
-                            <p class="text-muted" style="margin:0; text-transform: capitalize;">Modalidad: ${alumno.modalidad}</p>
+                            <h3 style="margin:0;">${escapeHtml(alumno.nombre_completo)}</h3>
+                            <p class="text-muted" style="margin:0; text-transform: capitalize;">Modalidad: ${escapeHtml(alumno.modalidad)}</p>
                         </div>
-                        <button class="btn" style="padding: 0.5rem 2rem;" onclick="registrarCheckin('${alumno.id}', '${nombreSafe}', ${tieneClase}, '${estadoLogico}')">Dar Acceso</button>
+                        <button type="button" class="btn" style="padding: 0.5rem 2rem;" data-accion="checkin" data-id="${escapeHtml(alumno.id)}">Dar Acceso</button>
                     </div>
                 </div>
             `;
         });
-        
+
+        alumnosPorId = nuevosAlumnos;
         contenedor.innerHTML = html;
         
     } catch (err) {
@@ -85,7 +114,7 @@ async function buscarAlumnos(texto) {
     }
 }
 
-window.registrarCheckin = async function(alumnoId, nombre, tieneClase, estadoLogico) {
+async function registrarCheckin(alumnoId, nombre, tieneClase, estadoLogico) {
     const contenedor = document.getElementById('resultadosCheckin');
     
     // 1. Mostrar alerta visual si no tiene vigencia ni clase
@@ -126,8 +155,8 @@ window.registrarCheckin = async function(alumnoId, nombre, tieneClase, estadoLog
         contenedor.innerHTML = `
             <div style="text-align: center; padding: 2rem; background: rgba(76, 175, 80, 0.1); border-radius: 8px; border: 2px solid #4CAF50;">
                 <h2 style="color: #4CAF50; margin-bottom: 0.5rem;">✅ ¡Acceso Concedido!</h2>
-                <p style="font-size: 1.1rem; margin-bottom: 1rem;">Se ha registrado la asistencia de <strong>${nombre}</strong>.</p>
-                <button class="btn" onclick="document.getElementById('buscadorCheckin').value=''; document.getElementById('resultadosCheckin').innerHTML=''; document.getElementById('buscadorCheckin').focus();">Siguiente Alumno</button>
+                <p style="font-size: 1.1rem; margin-bottom: 1rem;">Se ha registrado la asistencia de <strong>${escapeHtml(nombre)}</strong>.</p>
+                <button type="button" class="btn" data-accion="siguiente">Siguiente Alumno</button>
             </div>
         `;
         
@@ -136,7 +165,7 @@ window.registrarCheckin = async function(alumnoId, nombre, tieneClase, estadoLog
         
     } catch (err) {
         console.error('Error checkin:', err);
-        contenedor.innerHTML = `<p class="text-center font-bold" style="color: var(--accent-color);">❌ Error: ${err.message}</p>`;
+        contenedor.innerHTML = `<p class="text-center font-bold" style="color: var(--accent-color);">❌ Error: ${escapeHtml(err.message)}</p>`;
     }
 }
 
@@ -172,8 +201,8 @@ async function cargarUltimosCheckins() {
             
             html += `
                 <tr>
-                    <td><strong>${nombre}</strong></td>
-                    <td style="text-transform: capitalize;">${modalidad}</td>
+                    <td><strong>${escapeHtml(nombre)}</strong></td>
+                    <td style="text-transform: capitalize;">${escapeHtml(modalidad)}</td>
                     <td>${fechaStr} ${horaStr}</td>
                 </tr>
             `;
