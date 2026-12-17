@@ -1,5 +1,21 @@
 // Funciones compartidas
 
+// Escapa un valor para insertarlo como texto en HTML (innerHTML o template
+// literal), o dentro de un atributo entre comillas (dobles o simples).
+// - null/undefined -> '' (no se muestra "null" en pantalla).
+// - & va primero: si fuera después, volvería a escapar los & de &lt;, &gt;...
+// - No sirve para meter datos en <script>, en atributos on* (onclick...),
+//   en style ni en URLs (href/src): ahí no se ponen datos de la BD.
+function escapeHtml(valor) {
+    if (valor === null || valor === undefined) return '';
+    return String(valor)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 // Calcula el estado y los días restantes de una vigencia
 function calcularDiasRestantes(fechaHasta) {
     if (!fechaHasta) return { estado: 'Sin plan', dias: 0 };
