@@ -1,0 +1,8 @@
+# Configuración local de Claude Code (ajustes personales)
+.claude/
+
+# Variables de entorno con llaves (solo se versiona .env.example)
+.env
+
+# Dependencias de npm
+node_modules/
