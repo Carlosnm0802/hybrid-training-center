@@ -1,0 +1,170 @@
+-- SEC-04: prueba de RLS en alumnos y checkins
+-- Ejecutar contra la BD local (nunca contra producción):
+--   docker exec -i supabase_db_hybrid-training-center \
+--     psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/rls_alumnos_checkins.sql
+-- Todo corre dentro de una transacción con rollback: no deja datos.
+--
+-- Ojo: un SELECT/UPDATE/DELETE filtrado por RLS no da error, solo afecta
+-- 0 filas; por eso se comprueba el número de filas con GET DIAGNOSTICS.
+-- Un INSERT que no cumple WITH CHECK sí da error (insufficient_privilege).
+
+begin;
+
+-- ==========================================
+-- Datos de prueba (como postgres, sin RLS)
+-- ==========================================
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-0000000000a1', 'admin.prueba@example.com'),
+  ('00000000-0000-0000-0000-0000000000a2', 'recepcion.prueba@example.com'),
+  ('00000000-0000-0000-0000-0000000000a3', 'coach.prueba@example.com'),
+  ('00000000-0000-0000-0000-0000000000a4', 'sinrol.prueba@example.com');
+
+insert into public.usuarios (id, nombre, rol) values
+  ('00000000-0000-0000-0000-0000000000a1', 'Admin de prueba', 'admin'),
+  ('00000000-0000-0000-0000-0000000000a2', 'Recepción de prueba', 'recepcion'),
+  ('00000000-0000-0000-0000-0000000000a3', 'Coach de prueba', 'coach');
+
+insert into public.alumnos (id, nombre_completo, telefono, email, modalidad) values
+  ('00000000-0000-0000-0000-0000000000c1', 'Alumno Prueba', '5512345678', 'alumno.prueba@example.com', 'boxeo');
+
+insert into public.checkins (id, alumno_id, registrado_por) values
+  ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1');
+
+-- ==========================================
+-- 1) Autenticado sin fila en usuarios: no ve ni inserta
+-- ==========================================
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
+
+do $$
+declare n int;
+begin
+  select count(*) into n from public.alumnos;
+  if n <> 0 then raise exception 'Sin rol FALLÓ: ve % alumnos', n; end if;
+
+  select count(*) into n from public.checkins;
+  if n <> 0 then raise exception 'Sin rol FALLÓ: ve % check-ins', n; end if;
+
+  begin
+    insert into public.alumnos (nombre_completo, telefono, email, modalidad)
+    values ('Intruso', '5500000000', 'intruso@example.com', 'boxeo');
+    raise exception 'Sin rol FALLÓ: pudo insertar un alumno';
+  exception when insufficient_privilege then null;
+  end;
+
+  raise notice 'Caso sin rol OK: ve 0 alumnos y 0 check-ins, no inserta alumnos';
+end $$;
+
+-- ==========================================
+-- 2) anon: no ve alumnos
+-- ==========================================
+set local role anon;
+set local request.jwt.claims = '{"role":"anon"}';
+
+do $$
+declare n int;
+begin
+  select count(*) into n from public.alumnos;
+  if n <> 0 then raise exception 'anon FALLÓ: ve % alumnos', n; end if;
+  raise notice 'Caso anon OK: ve 0 alumnos';
+end $$;
+
+-- ==========================================
+-- 3) coach: ve alumnos e inserta check-in propio; no escribe alumnos
+-- ==========================================
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a3","role":"authenticated"}';
+
+do $$
+declare n int;
+begin
+  select count(*) into n from public.alumnos;
+  if n <> 1 then raise exception 'coach FALLÓ: ve % alumnos (esperado 1)', n; end if;
+
+  insert into public.checkins (alumno_id, registrado_por)
+  values ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a3');
+
+  select count(*) into n from public.checkins;
+  if n <> 2 then raise exception 'coach FALLÓ: ve % check-ins (esperado 2)', n; end if;
+
+  -- No registra check-in a nombre de otro
+  begin
+    insert into public.checkins (alumno_id, registrado_por)
+    values ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1');
+    raise exception 'coach FALLÓ: registró check-in a nombre de otro usuario';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- No da de alta alumnos
+  begin
+    insert into public.alumnos (nombre_completo, telefono, email, modalidad)
+    values ('Alta de coach', '5500000001', 'alta.coach@example.com', 'boxeo');
+    raise exception 'coach FALLÓ: pudo insertar un alumno';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- No edita alumnos (RLS filtra: 0 filas, sin error)
+  update public.alumnos set telefono = '5599999999'
+  where id = '00000000-0000-0000-0000-0000000000c1';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'coach FALLÓ: actualizó % alumnos', n; end if;
+
+  raise notice 'Caso coach OK: ve alumnos, inserta check-in propio, no a nombre de otro, no inserta ni edita alumnos';
+end $$;
+
+-- ==========================================
+-- 4) recepcion: inserta y actualiza alumnos
+-- ==========================================
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
+
+do $$
+declare n int;
+begin
+  insert into public.alumnos (id, nombre_completo, telefono, email, modalidad)
+  values ('00000000-0000-0000-0000-0000000000c2', 'Alta de recepción', '5500000002', 'alta.recepcion@example.com', 'hibrido');
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'recepcion FALLÓ: insertó % alumnos', n; end if;
+
+  update public.alumnos set telefono = '5511111111'
+  where id in ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000c2');
+  get diagnostics n = row_count;
+  if n <> 2 then raise exception 'recepcion FALLÓ: actualizó % alumnos (esperado 2)', n; end if;
+
+  raise notice 'Caso recepcion OK: inserta y actualiza alumnos';
+end $$;
+
+-- ==========================================
+-- 5) Nadie borra alumnos ni check-ins (admin, recepcion, coach)
+-- ==========================================
+do $$
+declare
+  r record;
+  n int;
+begin
+  for r in
+    select * from (values
+      ('00000000-0000-0000-0000-0000000000a1'::uuid, 'admin'),
+      ('00000000-0000-0000-0000-0000000000a2'::uuid, 'recepcion'),
+      ('00000000-0000-0000-0000-0000000000a3'::uuid, 'coach')
+    ) as v(sub, rol)
+  loop
+    perform set_config('request.jwt.claims',
+      json_build_object('sub', r.sub, 'role', 'authenticated')::text, true);
+
+    if public.mi_rol() is distinct from r.rol then
+      raise exception 'DELETE: la sesión no es % (mi_rol = %)', r.rol, public.mi_rol();
+    end if;
+
+    delete from public.checkins;
+    get diagnostics n = row_count;
+    if n <> 0 then raise exception '% FALLÓ: borró % check-ins', r.rol, n; end if;
+
+    delete from public.alumnos;
+    get diagnostics n = row_count;
+    if n <> 0 then raise exception '% FALLÓ: borró % alumnos', r.rol, n; end if;
+  end loop;
+
+  raise notice 'Caso DELETE OK: admin, recepcion y coach borran 0 alumnos y 0 check-ins';
+end $$;
+
+rollback;
