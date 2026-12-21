@@ -7,7 +7,7 @@
 -- Ojo: un SELECT/UPDATE/DELETE filtrado por RLS no da error, solo afecta
 -- 0 filas; por eso se comprueba el número de filas con GET DIAGNOSTICS.
 -- Un INSERT sin política o que no cumple WITH CHECK sí da error
--- (insufficient_privilege).
+-- (insufficient_privilege). DELETE en pagos también: no hay GRANT (SEC-21).
 
 begin;
 
@@ -129,7 +129,6 @@ end $$;
 do $$
 declare
   r record;
-  n int;
 begin
   for r in
     select * from (values
@@ -152,9 +151,11 @@ begin
     exception when insufficient_privilege then null;
     end;
 
-    delete from public.pagos;
-    get diagnostics n = row_count;
-    if n <> 0 then raise exception '% FALLÓ: borró % pagos', r.rol, n; end if;
+    begin
+      delete from public.pagos;
+      raise exception '% FALLÓ: tiene DELETE en pagos', r.rol;
+    exception when insufficient_privilege then null;
+    end;
   end loop;
 
   raise notice 'Caso INSERT/DELETE pagos OK: nadie inserta directo ni borra';

@@ -6,6 +6,7 @@
 --
 -- Ojo: un UPDATE/DELETE filtrado por RLS no da error, solo afecta 0 filas;
 -- por eso se comprueba el número de filas con GET DIAGNOSTICS.
+-- DELETE da insufficient_privilege: no hay GRANT (SEC-21).
 
 begin;
 
@@ -164,7 +165,6 @@ end $$;
 do $$
 declare
   r record;
-  n int;
 begin
   for r in
     select * from (values
@@ -180,12 +180,14 @@ begin
       raise exception 'DELETE: la sesión no es % (mi_rol = %)', r.rol, public.mi_rol();
     end if;
 
-    delete from public.planes;
-    get diagnostics n = row_count;
-    if n <> 0 then raise exception '% FALLÓ: borró % planes', r.rol, n; end if;
+    begin
+      delete from public.planes;
+      raise exception '% FALLÓ: tiene DELETE en planes', r.rol;
+    exception when insufficient_privilege then null;
+    end;
   end loop;
 
-  raise notice 'Caso DELETE OK: admin, recepcion y coach borran 0 planes';
+  raise notice 'Caso DELETE OK: admin, recepcion y coach no pueden borrar planes';
 end $$;
 
 rollback;

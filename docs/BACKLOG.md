@@ -17,6 +17,7 @@ Prioridades: **P0** seguridad e integridad · **P1** operación · **ARQ** arqui
 | SEC-05 | RLS de pagos y usuarios | 45 | Pagos: solo SELECT directo; escritura solo por RPC. Usuarios: solo admin escribe | SEC-04 |
 | SEC-06 | RESTRICT + baja lógica | 30 | FKs a alumnos con ON DELETE RESTRICT; `alumnos.activo` | — |
 | SEC-07 | Tabla `planes` | 45 | precio y días por plan + inscripción; staff lee, admin escribe | SEC-03 |
+| SEC-21 | GRANT explícitos para la Data API | 45 | Tras `db reset` las pruebas SQL pasan; `authenticated` sin DELETE; `anon` sin permisos en tablas | SEC-08 |
 | SEC-13 | `escapeHtml()` + checkin.js | 60 | Datos de BD escapados en innerHTML; sin onclick inline | — |
 | SEC-14 | XSS en alumnos.js y dashboard.js | 60 | Cero `${…}` con datos de BD sin escapar | SEC-13 |
 | SEC-15 | Prueba de XSS | 30 | `<img src=x onerror=alert(1)>` y `O'Brien "El Toro"` se ven como texto | SEC-14 |
