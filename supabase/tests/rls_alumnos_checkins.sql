@@ -7,6 +7,7 @@
 -- Ojo: un SELECT/UPDATE/DELETE filtrado por RLS no da error, solo afecta
 -- 0 filas; por eso se comprueba el número de filas con GET DIAGNOSTICS.
 -- Un INSERT que no cumple WITH CHECK sí da error (insufficient_privilege).
+-- Sin GRANT (SEC-21: anon, y DELETE para todos) también da ese error.
 
 begin;
 
@@ -56,17 +57,17 @@ begin
 end $$;
 
 -- ==========================================
--- 2) anon: no ve alumnos
+-- 2) anon: no puede leer alumnos
 -- ==========================================
 set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
 
 do $$
-declare n int;
 begin
-  select count(*) into n from public.alumnos;
-  if n <> 0 then raise exception 'anon FALLÓ: ve % alumnos', n; end if;
-  raise notice 'Caso anon OK: ve 0 alumnos';
+  perform count(*) from public.alumnos;
+  raise exception 'anon FALLÓ: pudo leer alumnos';
+exception when insufficient_privilege then
+  raise notice 'Caso anon OK: sin permiso sobre alumnos (%)', sqlerrm;
 end $$;
 
 -- ==========================================
@@ -139,7 +140,6 @@ end $$;
 do $$
 declare
   r record;
-  n int;
 begin
   for r in
     select * from (values
@@ -155,16 +155,20 @@ begin
       raise exception 'DELETE: la sesión no es % (mi_rol = %)', r.rol, public.mi_rol();
     end if;
 
-    delete from public.checkins;
-    get diagnostics n = row_count;
-    if n <> 0 then raise exception '% FALLÓ: borró % check-ins', r.rol, n; end if;
+    begin
+      delete from public.checkins;
+      raise exception '% FALLÓ: tiene DELETE en checkins', r.rol;
+    exception when insufficient_privilege then null;
+    end;
 
-    delete from public.alumnos;
-    get diagnostics n = row_count;
-    if n <> 0 then raise exception '% FALLÓ: borró % alumnos', r.rol, n; end if;
+    begin
+      delete from public.alumnos;
+      raise exception '% FALLÓ: tiene DELETE en alumnos', r.rol;
+    exception when insufficient_privilege then null;
+    end;
   end loop;
 
-  raise notice 'Caso DELETE OK: admin, recepcion y coach borran 0 alumnos y 0 check-ins';
+  raise notice 'Caso DELETE OK: admin, recepcion y coach no pueden borrar alumnos ni check-ins';
 end $$;
 
 rollback;
