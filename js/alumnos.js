@@ -17,6 +17,39 @@ document.addEventListener('DOMContentLoaded', () => {
     if (filtroEstado) filtroEstado.addEventListener('change', () => { currentPage = 1; renderizarTabla(); });
     if (filtroTexto) filtroTexto.addEventListener('input', () => { currentPage = 1; renderizarTabla(); });
     
+    // Delegación: un listener para los botones de la tabla y otro para la
+    // paginación (sin onclick inline).
+    const tbody = document.getElementById('listaAlumnosBody');
+    if (tbody) {
+        tbody.addEventListener('click', (e) => {
+            const boton = e.target.closest('button[data-accion]');
+            if (!boton || !tbody.contains(boton)) return;
+
+            const alumno = alumnosDataCache.find(a => String(a.id) === boton.dataset.id);
+            if (!alumno) return;
+
+            if (boton.dataset.accion === 'cobrar') {
+                abrirModalPago(alumno.id, alumno.nombre_completo, alumno.fecha_vigencia_hasta || '');
+            } else if (boton.dataset.accion === 'editar-pago') {
+                editarUltimoPago(alumno.id, alumno.nombre_completo);
+            }
+        });
+    }
+
+    const paginacion = document.getElementById('paginacionContainer');
+    if (paginacion) {
+        paginacion.addEventListener('click', (e) => {
+            const boton = e.target.closest('button[data-accion]');
+            if (!boton || !paginacion.contains(boton)) return;
+
+            if (boton.dataset.accion === 'pagina-anterior') {
+                cambiarPagina(currentPage - 1);
+            } else if (boton.dataset.accion === 'pagina-siguiente') {
+                cambiarPagina(currentPage + 1);
+            }
+        });
+    }
+
     // Cargar alumnos inicialmente
     cargarAlumnos();
 });
@@ -149,7 +182,6 @@ function renderizarTabla() {
         const vigencia = alumno._vigencia;
         const estadoLogico = alumno._estadoLogico;
         const claseDisp = alumno.clase_disponible ? '<br><small class="text-accent" style="white-space: nowrap;">(+1 clase)</small>' : '';
-        const nombreSafe = alumno.nombre_completo.replace(/'/g, "\\'");
 
         let badgeClass = 'sin-plan';
         if (estadoLogico === 'activo') badgeClass = 'activo';
@@ -157,14 +189,14 @@ function renderizarTabla() {
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td><strong>${alumno.nombre_completo}</strong><br><small>${alumno.telefono}</small></td>
-            <td style="text-transform: capitalize;">${alumno.modalidad}</td>
-            <td style="text-transform: capitalize;">${alumno.tipo_plan_actual || 'Ninguno'} ${claseDisp}</td>
+            <td><strong>${escapeHtml(alumno.nombre_completo)}</strong><br><small>${escapeHtml(alumno.telefono)}</small></td>
+            <td style="text-transform: capitalize;">${escapeHtml(alumno.modalidad)}</td>
+            <td style="text-transform: capitalize;">${escapeHtml(alumno.tipo_plan_actual || 'Ninguno')} ${claseDisp}</td>
             <td><span class="badge ${badgeClass}">${vigencia.estado}</span></td>
             <td>${vigencia.dias > 0 ? vigencia.dias + ' días' : '-'}</td>
             <td>
-                <button class="btn-small" onclick="abrirModalPago('${alumno.id}', '${nombreSafe}', '${alumno.fecha_vigencia_hasta || ''}')">Cobrar</button>
-                <button class="btn-small" style="margin-top:0.4rem; background-color: #555;" onclick="editarUltimoPago('${alumno.id}', '${nombreSafe}')">Editar pago</button>
+                <button type="button" class="btn-small" data-accion="cobrar" data-id="${escapeHtml(alumno.id)}">Cobrar</button>
+                <button type="button" class="btn-small" style="margin-top:0.4rem; background-color: #555;" data-accion="editar-pago" data-id="${escapeHtml(alumno.id)}">Editar pago</button>
             </td>
         `;
         tbody.appendChild(tr);
@@ -184,13 +216,13 @@ function renderizarPaginacion(totalItems, totalPages) {
     }
 
     container.innerHTML = `
-        <button class="btn-small" style="background-color: var(--border-color); color: var(--text-color); cursor: ${currentPage === 1 ? 'not-allowed' : 'pointer'}; opacity: ${currentPage === 1 ? '0.5' : '1'};" onclick="cambiarPagina(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>Anterior</button>
+        <button class="btn-small" style="background-color: var(--border-color); color: var(--text-color); cursor: ${currentPage === 1 ? 'not-allowed' : 'pointer'}; opacity: ${currentPage === 1 ? '0.5' : '1'};" data-accion="pagina-anterior" ${currentPage === 1 ? 'disabled' : ''}>Anterior</button>
         <span style="font-weight: bold; color: var(--text-color); font-size: 0.9rem;">Página ${currentPage} de ${totalPages} <span class="text-muted" style="font-weight: normal; font-size: 0.8rem;">(${totalItems} registros)</span></span>
-        <button class="btn-small" style="background-color: var(--border-color); color: var(--text-color); cursor: ${currentPage === totalPages ? 'not-allowed' : 'pointer'}; opacity: ${currentPage === totalPages ? '0.5' : '1'};" onclick="cambiarPagina(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>Siguiente</button>
+        <button class="btn-small" style="background-color: var(--border-color); color: var(--text-color); cursor: ${currentPage === totalPages ? 'not-allowed' : 'pointer'}; opacity: ${currentPage === totalPages ? '0.5' : '1'};" data-accion="pagina-siguiente" ${currentPage === totalPages ? 'disabled' : ''}>Siguiente</button>
     `;
 }
 
-window.cambiarPagina = function(newPage) {
+function cambiarPagina(newPage) {
     currentPage = newPage;
     renderizarTabla();
 }

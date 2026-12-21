@@ -57,7 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-window.abrirModalPago = function(id, nombre, fechaHasta) {
+function abrirModalPago(id, nombre, fechaHasta) {
     const modal = document.getElementById('modalPago');
     const msg = document.getElementById('pagoMsg');
 
@@ -75,9 +75,9 @@ window.abrirModalPago = function(id, nombre, fechaHasta) {
 
     actualizarTotal();
     modal.classList.add('show');
-};
+}
 
-window.editarUltimoPago = async function(alumnoId, nombreAlumno) {
+async function editarUltimoPago(alumnoId, nombreAlumno) {
     const msg = document.getElementById('editarPagoMsg');
     const modal = document.getElementById('modalEditarPago');
 
@@ -128,7 +128,7 @@ window.editarUltimoPago = async function(alumnoId, nombreAlumno) {
         console.error('Error al abrir editor de pagos:', err);
         alert('No se pudo cargar el ultimo pago para edicion.');
     }
-};
+}
 
 function construirConceptos(tipoPlan, incluirInscripcion) {
     const conceptos = [];
