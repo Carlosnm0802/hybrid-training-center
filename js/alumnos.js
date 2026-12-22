@@ -29,7 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!alumno) return;
 
             if (boton.dataset.accion === 'cobrar') {
-                abrirModalPago(alumno.id, alumno.nombre_completo, alumno.fecha_vigencia_hasta || '');
+                abrirModalPago(alumno.id, alumno.nombre_completo);
             } else if (boton.dataset.accion === 'editar-pago') {
                 editarUltimoPago(alumno.id, alumno.nombre_completo);
             }
