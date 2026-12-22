@@ -14,8 +14,9 @@
 -- - Plan sin días (clase suelta): solo clase_disponible = true; no toca la
 --   vigencia ni el plan actual. Si ya tiene una clase disponible, se rechaza.
 -- - metodo_pago sigue fijo en 'efectivo' (pendiente para SEC-10).
--- - PENDIENTE: el CHECK de alumnos.tipo_plan_actual solo admite los códigos
---   actuales; un plan nuevo en public.planes hace fallar el cobro (antes de FUN-06).
+-- - PENDIENTE (SEC-22): el CHECK de alumnos.tipo_plan_actual incluye NULL en
+--   la lista y por eso acepta cualquier texto; se reemplaza por una llave
+--   foránea a public.planes(codigo).
 
 -- ==========================================
 -- Fecha de negocio
