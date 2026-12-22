@@ -114,11 +114,14 @@ begin
   end if;
 
   select * into a from public.alumnos where id = p.alumno_id;
-  if a.fecha_vigencia_hasta is not null or a.tipo_plan_actual is not null or a.clase_disponible then
-    raise exception 'admin FALLÓ: tocó la vigencia del alumno (es SEC-09)';
+  -- SEC-09: el alumno no tenía vigencia, cuenta desde hoy (México).
+  if a.fecha_vigencia_hasta is distinct from public.hoy_negocio() + 30
+     or a.tipo_plan_actual is distinct from 'mensual' or a.clase_disponible then
+    raise exception 'admin FALLÓ: vigencia % plan % clase %',
+      a.fecha_vigencia_hasta, a.tipo_plan_actual, a.clase_disponible;
   end if;
 
-  raise notice 'admin OK: % por % con inscripción, vigencia sin cambios', v_folio, p.monto_total;
+  raise notice 'admin OK: % por % con inscripción, vigencia %', v_folio, p.monto_total, a.fecha_vigencia_hasta;
 end $$;
 
 set local role authenticated;
