@@ -38,6 +38,7 @@ Prioridades: **P0** seguridad e integridad · **P1** operación · **ARQ** arqui
 ## Dic 29 – Ene 2
 | ID | Ticket | Min | Hecho cuando | Depende |
 |---|---|---|---|---|
+| SEC-22 | `tipo_plan_actual` con FK a planes | 45 | CHECK (con NULL, acepta cualquier texto) reemplazado por FK a `planes(codigo)`; valores existentes corregidos antes; un plan nuevo se cobra sin tocar código. Antes de FUN-06 | SEC-09 |
 | SEC-18 | Fijar versiones de CDN | 30 | Versión exacta en las 5 páginas (temporal hasta ARQ-02) | — |
 | SEC-19 | Prueba de permisos por rol | 60 | Script demuestra: sin rol no lee; coach no edita pagos; nadie borra pagos | SEC-05, SEC-11 |
 | SEC-20 | Cuentas individuales | 30 | Una cuenta por persona; contraseña mínima en Auth | SEC-01 |
