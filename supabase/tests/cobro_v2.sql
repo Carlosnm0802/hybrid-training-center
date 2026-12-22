@@ -109,7 +109,13 @@ begin
     raise exception 'admin FALLÓ: registrado_por %', p.registrado_por;
   end if;
   if p.metodo_pago <> 'efectivo' or p.editado then raise exception 'admin FALLÓ: metodo/editado'; end if;
-  if p.conceptos <> '[{"concepto":"Inscripción","monto":150},{"concepto":"mensual","monto":450}]'::jsonb then
+  -- SEC-11: el concepto del plan lleva la foto de vigencia.
+  if p.conceptos <> pg_catalog.jsonb_build_array(
+       pg_catalog.jsonb_build_object('concepto', 'Inscripción', 'monto', 150),
+       pg_catalog.jsonb_build_object('concepto', 'mensual', 'monto', 450,
+         'vigencia', pg_catalog.jsonb_build_object(
+           'dias', 30, 'previa', null, 'plan_previo', null,
+           'hasta', public.hoy_negocio() + 30))) then
     raise exception 'admin FALLÓ: conceptos %', p.conceptos;
   end if;
 
