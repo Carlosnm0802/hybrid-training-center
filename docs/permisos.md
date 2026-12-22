@@ -54,6 +54,8 @@ Esta matriz es la fuente de verdad para las políticas RLS (SEC-04, SEC-05) y la
 | 3 | Sí: recepción ve ingresos y corte de caja | 2026-12-15 |
 | 4 | Se aprueba la propuesta: solo el admin edita pagos, con motivo obligatorio | 2026-12-15 |
 | 5 | Sin decisión específica; por ahora un admin. Otro admin se agrega desde el panel de Supabase con su fila en `usuarios` | 2026-12-15 |
+| 6 | Solo se cobra en efectivo: `metodo_pago` queda fijo en `'efectivo'` en `crear_pago_htc_v2` y la pantalla de cobro no tiene selector de método (SEC-10) | 2026-12-22 |
+| 7 | Recepción puede desmarcar la inscripción en el primer pago. La BD solo impide cobrarla dos veces: se cobra únicamente si el alumno no tiene pagos (BUG-04) | 2026-12-22 |
 
 ## Notas de implementación
 

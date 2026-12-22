@@ -89,24 +89,20 @@
             
             <form id="formPago">
                 <input type="hidden" id="pagoAlumnoId">
-                <input type="hidden" id="esPrimerPago" value="false">
-                
-                <div id="containerInscripcion" class="form-group" style="display: none; background: rgba(211, 47, 47, 0.1); padding: 1rem; border-radius: 4px; border: 1px solid var(--accent-color); margin-bottom: 1rem;">
+
+                <div id="containerInscripcion" class="form-group" style="background: rgba(211, 47, 47, 0.1); padding: 1rem; border-radius: 4px; border: 1px solid var(--accent-color); margin-bottom: 1rem;">
                     <label style="margin: 0; display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
                         <input type="checkbox" id="checkInscripcion">
-                        <span><strong>Inscripción ($150 MXN)</strong></span>
+                        <span><strong>Inscripción (<span id="precioInscripcion">…</span>)</strong></span>
                     </label>
-                    <small class="text-muted mt-1" style="display:block; margin-left: 1.5rem;">Obligatoria para planes mensuales/combos. Opcional para clase/semana.</small>
+                    <small id="notaInscripcion" class="text-muted mt-1" style="display:block; margin-left: 1.5rem;"></small>
                 </div>
 
                 <div class="form-group">
                     <label for="pagoPlan">Seleccionar Plan</label>
                     <select id="pagoPlan" required>
                         <option value="" disabled selected>Elige un plan...</option>
-                        <option value="clase" data-precio="50">Clase suelta ($50 MXN)</option>
-                        <option value="semana" data-precio="150">Semana ($150 MXN)</option>
-                        <option value="mensual" data-precio="450">Mensualidad ($450 MXN)</option>
-                        <option value="combo" data-precio="500">Combo Mensual ($500 MXN)</option>
+                        <!-- Se llena desde la tabla planes (js/pagos.js) -->
                     </select>
                 </div>
                 
@@ -144,10 +140,7 @@
                     <label for="editarPagoPlan">Seleccionar Plan</label>
                     <select id="editarPagoPlan" required>
                         <option value="" disabled>Elige un plan...</option>
-                        <option value="clase" data-precio="50">Clase suelta ($50 MXN)</option>
-                        <option value="semana" data-precio="150">Semana ($150 MXN)</option>
-                        <option value="mensual" data-precio="450">Mensualidad ($450 MXN)</option>
-                        <option value="combo" data-precio="500">Combo Mensual ($500 MXN)</option>
+                        <!-- Se llena desde la tabla planes (js/pagos.js) -->
                     </select>
                 </div>
 

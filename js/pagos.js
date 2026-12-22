@@ -55,26 +55,120 @@ document.addEventListener('DOMContentLoaded', () => {
     if (formEditarPago) {
         formEditarPago.addEventListener('submit', guardarEdicionPago);
     }
+
+    if (formPago || formEditarPago) {
+        cargarPlanes().catch((err) => console.error('Error al cargar planes:', err));
+    }
 });
 
-function abrirModalPago(id, nombre, fechaHasta) {
+// ==========================================
+// Planes (precios y nombres desde la tabla planes)
+// ==========================================
+// Los precios en pantalla son solo una vista previa: el monto real lo
+// calcula crear_pago_htc_v2 en la BD.
+let planesPorCodigo = {};
+let planesPromesa = null;
+
+function cargarPlanes() {
+    if (!planesPromesa) {
+        planesPromesa = (async () => {
+            const { data, error } = await supabaseClient
+                .from('planes')
+                .select('codigo, nombre, tipo, precio, dias, activo');
+            if (error) throw error;
+
+            planesPorCodigo = {};
+            (data || []).forEach((plan) => { planesPorCodigo[plan.codigo] = plan; });
+
+            const planes = (data || [])
+                .filter((plan) => plan.tipo === 'plan')
+                .sort((a, b) => Number(a.precio) - Number(b.precio));
+
+            // Cobro: solo planes activos. Edición: todos, para poder abrir
+            // un pago viejo de un plan que ya se retiró.
+            llenarSelectPlanes(document.getElementById('pagoPlan'), planes.filter((plan) => plan.activo));
+            llenarSelectPlanes(document.getElementById('editarPagoPlan'), planes);
+
+            const inscripcion = planesPorCodigo.inscripcion;
+            const precioInsc = document.getElementById('precioInscripcion');
+            if (precioInsc && inscripcion) {
+                precioInsc.textContent = formatearMoneda(inscripcion.precio);
+            }
+        })().catch((err) => {
+            planesPromesa = null; // permite reintentar al abrir otra vez el modal
+            throw err;
+        });
+    }
+    return planesPromesa;
+}
+
+// Deja la primera opción («Elige un plan...») y agrega los planes con
+// createElement + textContent (nada de innerHTML con datos de la BD).
+function llenarSelectPlanes(select, planes) {
+    if (!select) return;
+    while (select.options.length > 1) {
+        select.remove(1);
+    }
+    planes.forEach((plan) => {
+        const option = document.createElement('option');
+        option.value = plan.codigo;
+        option.textContent = `${plan.nombre} (${formatearMoneda(plan.precio)})`;
+        select.appendChild(option);
+    });
+}
+
+// Evita que la respuesta tardía de un alumno anterior pise el modal.
+let aperturaModalPago = 0;
+
+async function abrirModalPago(id, nombre) {
+    const apertura = ++aperturaModalPago;
     const modal = document.getElementById('modalPago');
     const msg = document.getElementById('pagoMsg');
+    const btn = document.getElementById('btnProcesarPago');
+    const checkInsc = document.getElementById('checkInscripcion');
+    const nota = document.getElementById('notaInscripcion');
 
     document.getElementById('formPago').reset();
     msg.style.display = 'none';
+    btn.disabled = true;
+    checkInsc.checked = false;
+    checkInsc.disabled = true;
+    nota.textContent = 'Cargando...';
 
     document.getElementById('pagoAlumnoId').value = id;
     document.getElementById('pagoAlumnoNombre').textContent = 'Alumno: ' + nombre;
 
-    const esPrimerPago = !fechaHasta || fechaHasta === '' || fechaHasta === 'null';
-    document.getElementById('esPrimerPago').value = esPrimerPago;
-
-    const divInscripcion = document.getElementById('containerInscripcion');
-    divInscripcion.style.display = esPrimerPago ? 'block' : 'none';
-
     actualizarTotal();
     modal.classList.add('show');
+
+    try {
+        await cargarPlanes();
+
+        const { data: requiere, error } = await supabaseClient
+            .rpc('requiere_inscripcion', { p_alumno_id: id });
+        if (error) throw error;
+        if (apertura !== aperturaModalPago) return;
+
+        if (requiere) {
+            checkInsc.checked = true;
+            checkInsc.disabled = false;
+            nota.textContent = 'Primer pago: incluye inscripción. Puedes desmarcarla.';
+        } else {
+            checkInsc.checked = false;
+            checkInsc.disabled = true;
+            nota.textContent = 'Este alumno ya pagó inscripción.';
+        }
+
+        btn.disabled = false;
+        actualizarTotal();
+    } catch (err) {
+        if (apertura !== aperturaModalPago) return;
+        console.error('Error al preparar el cobro:', err);
+        nota.textContent = '';
+        msg.style.display = 'block';
+        msg.style.color = 'var(--accent-color)';
+        msg.textContent = '❌ No se pudo preparar el cobro: ' + err.message;
+    }
 }
 
 async function editarUltimoPago(alumnoId, nombreAlumno) {
@@ -84,6 +178,9 @@ async function editarUltimoPago(alumnoId, nombreAlumno) {
     msg.style.display = 'none';
 
     try {
+        // Las opciones del select salen de planes: deben estar antes de elegir.
+        await cargarPlanes();
+
         const { data, error } = await supabaseClient
             .from('pagos')
             .select('id, folio, fecha_pago, conceptos')
@@ -152,48 +249,36 @@ function calcularTotalConceptos(conceptos) {
     return conceptos.reduce((acc, item) => acc + Number(item.monto || 0), 0);
 }
 
+// Vista previa: precio del plan + inscripción, de la tabla planes.
 function actualizarTotal() {
     const selectPlan = document.getElementById('pagoPlan');
-    const esPrimerPago = document.getElementById('esPrimerPago').value === 'true';
     const checkInsc = document.getElementById('checkInscripcion');
 
     let total = 0;
 
-    if (selectPlan.selectedIndex > 0) {
-        const tipoPlan = selectPlan.value;
-        const precioPlan = parseFloat(selectPlan.options[selectPlan.selectedIndex].getAttribute('data-precio'));
-        total += precioPlan;
-
-        if (esPrimerPago) {
-            if (tipoPlan === 'mensual' || tipoPlan === 'combo') {
-                checkInsc.checked = true;
-                checkInsc.disabled = true;
-            } else {
-                checkInsc.disabled = false;
-            }
-        }
+    const plan = planesPorCodigo[selectPlan.value];
+    if (plan) {
+        total += Number(plan.precio);
     }
 
-    if (esPrimerPago && checkInsc.checked) {
-        total += 150;
+    const inscripcion = planesPorCodigo.inscripcion;
+    if (checkInsc.checked && !checkInsc.disabled && inscripcion) {
+        total += Number(inscripcion.precio);
     }
 
     document.getElementById('pagoTotal').textContent = formatearMoneda(total);
 }
 
+// Hasta SEC-11/12 la edición guarda lo que arma construirConceptos: la vista
+// previa usa lo mismo para que coincida con lo que se guarda.
 function actualizarTotalEdicion() {
     const selectPlan = document.getElementById('editarPagoPlan');
     const checkInsc = document.getElementById('editarCheckInscripcion');
 
     let total = 0;
 
-    if (selectPlan && selectPlan.selectedIndex > 0) {
-        const precioPlan = parseFloat(selectPlan.options[selectPlan.selectedIndex].getAttribute('data-precio'));
-        total += precioPlan;
-    }
-
-    if (checkInsc && checkInsc.checked) {
-        total += 150;
+    if (selectPlan && selectPlan.value) {
+        total = calcularTotalConceptos(construirConceptos(selectPlan.value, checkInsc && checkInsc.checked));
     }
 
     document.getElementById('editarPagoTotal').textContent = formatearMoneda(total);
@@ -222,6 +307,7 @@ async function actualizarEstadoAlumnoPorPlan(alumnoId, tipoPlan, fechaBase = new
     if (error) throw error;
 }
 
+// El cobro es solo la RPC: monto, folio, usuario y vigencia se calculan en SQL.
 async function procesarPago(e) {
     e.preventDefault();
 
@@ -229,40 +315,27 @@ async function procesarPago(e) {
     const msg = document.getElementById('pagoMsg');
 
     const alumnoId = document.getElementById('pagoAlumnoId').value;
-    const esPrimerPago = document.getElementById('esPrimerPago').value === 'true';
-    const selectPlan = document.getElementById('pagoPlan');
-    const tipoPlan = selectPlan.value;
+    const tipoPlan = document.getElementById('pagoPlan').value;
     const checkInsc = document.getElementById('checkInscripcion');
-
-    const conceptos = construirConceptos(tipoPlan, esPrimerPago && checkInsc.checked);
-    const total = calcularTotalConceptos(conceptos);
 
     btn.disabled = true;
     btn.textContent = 'Procesando...';
     msg.style.display = 'none';
 
+    let cobrado = false;
     try {
-        const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
-        if (sessionError || !session) throw new Error('No hay sesión activa para registrar el pago');
-        const userId = session.user.id;
-
-        const { data: nuevoFolio, error: pagoError } = await supabaseClient.rpc('crear_pago_htc', {
+        const { data: nuevoFolio, error } = await supabaseClient.rpc('crear_pago_htc_v2', {
             p_alumno_id: alumnoId,
-            p_conceptos: conceptos,
-            p_monto_total: total,
-            p_metodo_pago: 'efectivo',
-            p_registrado_por: userId
+            p_plan: tipoPlan,
+            p_incluir_inscripcion: checkInsc.checked && !checkInsc.disabled
         });
 
-        if (pagoError) {
-            throw new Error('No se pudo generar el folio seguro. Ejecuta el script SQL actualizado en Supabase y vuelve a intentar. Detalle: ' + pagoError.message);
-        }
-
-        await actualizarEstadoAlumnoPorPlan(alumnoId, tipoPlan, new Date());
+        if (error) throw error;
+        cobrado = true;
 
         msg.style.display = 'block';
         msg.style.color = '#4CAF50';
-        msg.textContent = `✅ Pago registrado. Folio: ${nuevoFolio}`;
+        msg.textContent = '✅ Pago registrado. Folio: ' + nuevoFolio;
 
         if (typeof cargarAlumnos === 'function') {
             cargarAlumnos();
@@ -275,10 +348,12 @@ async function procesarPago(e) {
         console.error('Error al procesar pago:', err);
         msg.style.display = 'block';
         msg.style.color = 'var(--accent-color)';
-        msg.textContent = '❌ Error al procesar: ' + err.message;
+        msg.textContent = '❌ ' + err.message;
     } finally {
-        btn.disabled = false;
         btn.textContent = 'Procesar Pago';
+        // Tras un cobro exitoso el botón queda deshabilitado: evita un doble cobro
+        // mientras el modal se cierra.
+        btn.disabled = cobrado;
     }
 }
 
