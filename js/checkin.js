@@ -1,8 +1,11 @@
 let debounceTimer;
 
-// Alumnos de la última búsqueda, por id: { alumno, tieneClase, estadoLogico }.
-// El botón "Dar Acceso" solo lleva data-id; los datos se toman de aquí.
+// Alumnos de la última búsqueda, por id: { alumno, requierePago }.
+// Los botones solo llevan data-id; los datos se toman de aquí.
 let alumnosPorId = new Map();
+
+// Candado contra el doble clic: un check-in a la vez.
+let checkinEnCurso = false;
 
 document.addEventListener('DOMContentLoaded', () => {
     // Delegación: un solo listener para los botones que se pintan en resultados
@@ -13,11 +16,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const boton = e.target.closest('button[data-accion]');
             if (!boton || !resultados.contains(boton)) return;
 
-            if (boton.dataset.accion === 'checkin') {
-                const item = alumnosPorId.get(boton.dataset.id);
-                if (!item) return;
-                registrarCheckin(item.alumno.id, item.alumno.nombre_completo, item.tieneClase, item.estadoLogico);
-            } else if (boton.dataset.accion === 'siguiente') {
+            const accion = boton.dataset.accion;
+            if (accion === 'checkin' || accion === 'checkin-sin-pago') {
+                registrarCheckin(boton.dataset.id, accion === 'checkin-sin-pago', boton);
+            } else if (accion === 'siguiente') {
                 const buscador = document.getElementById('buscadorCheckin');
                 buscador.value = '';
                 resultados.innerHTML = '';
@@ -49,14 +51,21 @@ async function buscarAlumnos(texto) {
     }
     
     try {
-        // Buscar por nombre de forma insensible a mayúsculas
-        const { data, error } = await supabaseClient
-            .from('alumnos')
-            .select('id, nombre_completo, modalidad, tipo_plan_actual, fecha_vigencia_hasta, clase_disponible')
-            .ilike('nombre_completo', `%${texto.trim()}%`)
-            .limit(5);
+        // Buscar por nombre de forma insensible a mayúsculas; los dados de baja no salen.
+        const [{ data, error }, rol] = await Promise.all([
+            supabaseClient
+                .from('alumnos')
+                .select('id, nombre_completo, modalidad, tipo_plan_actual, fecha_vigencia_hasta, clase_disponible')
+                .eq('activo', true)
+                .ilike('nombre_completo', `%${texto.trim()}%`)
+                .limit(5),
+            obtenerMiRol()
+        ]);
             
         if (error) throw error;
+
+        // Solo es para no mostrar un botón que siempre falla: la RPC lo impone.
+        const puedeForzar = rol === 'admin' || rol === 'recepcion';
         
         if (data.length === 0) {
             contenedor.innerHTML = '<p class="text-muted text-center">No se encontraron alumnos con ese nombre.</p>';
@@ -66,42 +75,47 @@ async function buscarAlumnos(texto) {
         let html = '';
         const nuevosAlumnos = new Map();
         data.forEach(alumno => {
+            // Solo pinta la tarjeta; quien decide si entra es la BD (registrar_checkin).
             const vigencia = calcularDiasRestantes(alumno.fecha_vigencia_hasta);
             const tieneClase = alumno.clase_disponible;
-
-            let estadoLogico = 'sin-plan';
-            if (vigencia.estado === 'Activo' || vigencia.estado === 'Vence hoy') estadoLogico = 'activo';
-            if (vigencia.estado === 'Vencido') estadoLogico = 'vencido';
+            const vigente = vigencia.estado === 'Activo' || vigencia.estado === 'Vence hoy';
+            const requierePago = !vigente && !tieneClase;
             
             let colorBorde = 'var(--border-color)';
             let alertaTxt = '';
             
-            // Regla de negocio: si no tiene vigencia ni clase suelta = debe pagar
-            if (estadoLogico === 'vencido' || estadoLogico === 'sin-plan') {
-                if (!tieneClase) {
-                    colorBorde = 'var(--accent-color)'; // Rojo alerta
-                    alertaTxt = '<div style="color: var(--accent-color); font-weight: bold; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">⚠️ REQUIERE PAGO</div>';
-                } else {
-                    colorBorde = '#4CAF50'; // Verde (usará su clase suelta)
-                    alertaTxt = '<div style="color: #4CAF50; font-weight: bold; margin-bottom: 0.5rem;">🎫 Tiene 1 clase suelta pagada</div>';
-                }
+            if (requierePago) {
+                colorBorde = 'var(--accent-color)'; // Rojo alerta
+                alertaTxt = '<div style="color: var(--accent-color); font-weight: bold; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">⚠️ REQUIERE PAGO</div>';
+            } else if (!vigente) {
+                colorBorde = '#4CAF50'; // Verde (usará su clase suelta)
+                alertaTxt = '<div style="color: #4CAF50; font-weight: bold; margin-bottom: 0.5rem;">🎫 Tiene 1 clase suelta pagada</div>';
             } else {
                 colorBorde = '#4CAF50'; // Verde (vigente)
                 alertaTxt = '<div style="color: #4CAF50; font-weight: bold; margin-bottom: 0.5rem;">✅ Plan Vigente (' + vigencia.dias + ' días rest.)</div>';
             }
 
-            nuevosAlumnos.set(String(alumno.id), { alumno, tieneClase, estadoLogico });
+            nuevosAlumnos.set(String(alumno.id), { alumno, requierePago });
+
+            const id = escapeHtml(alumno.id);
+            const botonSinPago = requierePago && puedeForzar
+                ? `<button type="button" class="btn" style="padding: 0.5rem 1rem; background-color: var(--accent-color);" data-accion="checkin-sin-pago" data-id="${id}">Dar acceso sin pago</button>`
+                : '';
 
             html += `
-                <div style="border: 2px solid ${colorBorde}; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; background-color: rgba(255,255,255,0.02);">
+                <div data-tarjeta="${id}" style="border: 2px solid ${colorBorde}; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; background-color: rgba(255,255,255,0.02);">
                     ${alertaTxt}
                     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
                         <div>
                             <h3 style="margin:0;">${escapeHtml(alumno.nombre_completo)}</h3>
                             <p class="text-muted" style="margin:0; text-transform: capitalize;">Modalidad: ${escapeHtml(alumno.modalidad)}</p>
                         </div>
-                        <button type="button" class="btn" style="padding: 0.5rem 2rem;" data-accion="checkin" data-id="${escapeHtml(alumno.id)}">Dar Acceso</button>
+                        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                            <button type="button" class="btn" style="padding: 0.5rem 2rem;" data-accion="checkin" data-id="${id}">Dar Acceso</button>
+                            ${botonSinPago}
+                        </div>
                     </div>
+                    <p data-aviso style="display:none; color: var(--accent-color); font-weight: bold; margin: 0.75rem 0 0;"></p>
                 </div>
             `;
         });
@@ -114,59 +128,84 @@ async function buscarAlumnos(texto) {
     }
 }
 
-async function registrarCheckin(alumnoId, nombre, tieneClase, estadoLogico) {
-    const contenedor = document.getElementById('resultadosCheckin');
-    
-    // 1. Mostrar alerta visual si no tiene vigencia ni clase
-    if ((estadoLogico === 'vencido' || estadoLogico === 'sin-plan') && !tieneClase) {
-        const confirmar = confirm(`⚠️ ALERTA: ${nombre} NO tiene pagos vigentes.\n\n¿Deseas registrar su acceso de todos modos?`);
-        if (!confirmar) return; // Si el recepcionista cancela, no hacemos el check-in
-    }
-    
-    contenedor.innerHTML = '<p class="text-center font-bold">Registrando acceso en la nube...</p>';
-    
-    try {
-        // 1.5 Obtener usuario actual para el campo registrado_por
-        const { data: { user } } = await supabaseClient.auth.getUser();
-        if (!user) throw new Error("No hay sesión activa para registrar el check-in.");
-        
-        const mostrarAlerta = (estadoLogico === 'vencido' || estadoLogico === 'sin-plan') && !tieneClase;
+// Solo llama a la RPC: la BD decide si entra (vigencia, clase o sin pago),
+// gasta la clase y guarda registrado_por = auth.uid(), todo en una transacción.
+async function registrarCheckin(alumnoId, forzar, boton) {
+    if (checkinEnCurso) return;
+    const item = alumnosPorId.get(String(alumnoId));
+    const tarjeta = boton.closest('[data-tarjeta]');
+    if (!item || !tarjeta) return;
 
-        // 2. Registrar en la tabla checkins
-        const { error: insertError } = await supabaseClient
-            .from('checkins')
-            .insert([{ 
-                alumno_id: alumnoId,
-                registrado_por: user.id,
-                alerta_mostrada: mostrarAlerta
-            }]);
-            
-        if (insertError) throw insertError;
-        
-        // 3. Si tenía clase suelta y su plan principal está vencido, consumimos esa clase automáticamente
-        if ((estadoLogico === 'vencido' || estadoLogico === 'sin-plan') && tieneClase) {
-            await supabaseClient
-                .from('alumnos')
-                .update({ clase_disponible: false })
-                .eq('id', alumnoId);
-        }
-        
-        // 4. Éxito
-        contenedor.innerHTML = `
-            <div style="text-align: center; padding: 2rem; background: rgba(76, 175, 80, 0.1); border-radius: 8px; border: 2px solid #4CAF50;">
-                <h2 style="color: #4CAF50; margin-bottom: 0.5rem;">✅ ¡Acceso Concedido!</h2>
-                <p style="font-size: 1.1rem; margin-bottom: 1rem;">Se ha registrado la asistencia de <strong>${escapeHtml(nombre)}</strong>.</p>
-                <button type="button" class="btn" data-accion="siguiente">Siguiente Alumno</button>
-            </div>
-        `;
-        
-        // 5. Recargar la tabla de últimos accesos
+    const botones = tarjeta.querySelectorAll('button[data-accion]');
+    const aviso = tarjeta.querySelector('[data-aviso]');
+    const textoOriginal = boton.textContent;
+
+    checkinEnCurso = true;
+    botones.forEach(b => { b.disabled = true; });
+    boton.textContent = 'Registrando...';
+    aviso.style.display = 'none';
+
+    try {
+        const { data, error } = await supabaseClient.rpc('registrar_checkin', {
+            p_alumno_id: alumnoId,
+            p_forzar: forzar
+        });
+        if (error) throw error;
+
+        mostrarAccesoConcedido(item.alumno.nombre_completo, data);
         cargarUltimosCheckins();
-        
     } catch (err) {
         console.error('Error checkin:', err);
-        contenedor.innerHTML = `<p class="text-center font-bold" style="color: var(--accent-color);">❌ Error: ${escapeHtml(err.message)}</p>`;
+        aviso.textContent = '❌ ' + err.message;
+        aviso.style.display = 'block';
+        boton.textContent = textoOriginal;
+        botones.forEach(b => { b.disabled = false; });
+    } finally {
+        checkinEnCurso = false;
     }
+}
+
+function mostrarAccesoConcedido(nombre, resultado) {
+    const contenedor = document.getElementById('resultadosCheckin');
+    const sinPago = resultado && resultado.uso === 'sin_pago';
+    const color = sinPago ? 'var(--accent-color)' : '#4CAF50';
+
+    let detalle = '';
+    if (resultado && resultado.uso === 'vigencia') {
+        detalle = `Entró con su vigencia (hasta ${resultado.fecha_vigencia_hasta}).`;
+    } else if (resultado && resultado.uso === 'clase') {
+        detalle = 'Usó su clase suelta.';
+    } else if (sinPago) {
+        detalle = '⚠️ Acceso sin pago registrado con alerta.';
+    }
+
+    const caja = document.createElement('div');
+    caja.style.cssText = `text-align: center; padding: 2rem; border-radius: 8px; border: 2px solid ${color};`;
+
+    const titulo = document.createElement('h2');
+    titulo.style.cssText = `color: ${color}; margin-bottom: 0.5rem;`;
+    titulo.textContent = '✅ ¡Acceso Concedido!';
+
+    const texto = document.createElement('p');
+    texto.style.cssText = 'font-size: 1.1rem; margin-bottom: 0.5rem;';
+    texto.append('Se ha registrado la asistencia de ');
+    const fuerte = document.createElement('strong');
+    fuerte.textContent = nombre;
+    texto.append(fuerte, '.');
+
+    const nota = document.createElement('p');
+    nota.dataset.resultado = resultado ? resultado.uso : '';
+    nota.style.cssText = 'margin-bottom: 1rem;';
+    nota.textContent = detalle;
+
+    const siguiente = document.createElement('button');
+    siguiente.type = 'button';
+    siguiente.className = 'btn';
+    siguiente.dataset.accion = 'siguiente';
+    siguiente.textContent = 'Siguiente Alumno';
+
+    caja.append(titulo, texto, nota, siguiente);
+    contenedor.replaceChildren(caja);
 }
 
 async function cargarUltimosCheckins() {

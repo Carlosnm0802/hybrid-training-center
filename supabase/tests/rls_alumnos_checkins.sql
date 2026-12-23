@@ -71,7 +71,8 @@ exception when insufficient_privilege then
 end $$;
 
 -- ==========================================
--- 3) coach: ve alumnos e inserta check-in propio; no escribe alumnos
+-- 3) coach: ve alumnos y check-ins; no inserta check-ins directo (SEC-16:
+--    solo por la RPC registrar_checkin, ver checkin.sql); no escribe alumnos
 -- ==========================================
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a3","role":"authenticated"}';
@@ -82,19 +83,19 @@ begin
   select count(*) into n from public.alumnos;
   if n <> 1 then raise exception 'coach FALLÓ: ve % alumnos (esperado 1)', n; end if;
 
-  insert into public.checkins (alumno_id, registrado_por)
-  values ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a3');
-
-  select count(*) into n from public.checkins;
-  if n <> 2 then raise exception 'coach FALLÓ: ve % check-ins (esperado 2)', n; end if;
-
-  -- No registra check-in a nombre de otro
+  -- SEC-16: sin GRANT INSERT en checkins, ni siquiera a su propio nombre
   begin
     insert into public.checkins (alumno_id, registrado_por)
-    values ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1');
-    raise exception 'coach FALLÓ: registró check-in a nombre de otro usuario';
-  exception when insufficient_privilege then null;
+    values ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a3');
+    raise exception 'coach FALLÓ: insertó un check-in directo';
+  exception when insufficient_privilege then
+    if sqlerrm not like 'permission denied for table checkins%' then
+      raise exception 'coach FALLÓ: error inesperado %', sqlerrm;
+    end if;
   end;
+
+  select count(*) into n from public.checkins;
+  if n <> 1 then raise exception 'coach FALLÓ: ve % check-ins (esperado 1)', n; end if;
 
   -- No da de alta alumnos
   begin
@@ -110,7 +111,7 @@ begin
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'coach FALLÓ: actualizó % alumnos', n; end if;
 
-  raise notice 'Caso coach OK: ve alumnos, inserta check-in propio, no a nombre de otro, no inserta ni edita alumnos';
+  raise notice 'Caso coach OK: ve alumnos y check-ins, INSERT directo en checkins da permission denied, no inserta ni edita alumnos';
 end $$;
 
 -- ==========================================
