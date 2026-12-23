@@ -116,40 +116,60 @@
         </div>
     </div>
 
-    <!-- Modal Edicion de Pago -->
+    <!-- Modal Edicion de Pago (solo admin; SEC-12) -->
     <div id="modalEditarPago" class="modal">
         <div class="modal-content card">
             <span class="close-modal" id="closeModalEditarPago">&times;</span>
-            <h2 class="mb-2 text-accent">Editar Ultimo Pago</h2>
+            <h2 class="mb-2 text-accent">Editar Último Pago</h2>
             <p id="editarPagoAlumnoNombre" class="mb-2" style="font-weight: bold; font-size: 1.1rem;"></p>
-            <p id="editarPagoFolio" class="text-muted mb-2" style="font-size: 0.9rem;"></p>
+            <p class="text-muted mb-2" style="font-size: 0.9rem;">
+                <span id="editarPagoFolio"></span><br>
+                <span id="editarPagoFecha"></span>
+            </p>
 
             <form id="formEditarPago">
                 <input type="hidden" id="editarPagoId">
                 <input type="hidden" id="editarAlumnoId">
-                <input type="hidden" id="editarFechaPago">
 
-                <div class="form-group" style="background: rgba(211, 47, 47, 0.1); padding: 1rem; border-radius: 4px; border: 1px solid var(--accent-color); margin-bottom: 1rem;">
-                    <label style="margin: 0; display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                        <input type="checkbox" id="editarCheckInscripcion">
-                        <span><strong>Inscripcion ($150 MXN)</strong></span>
-                    </label>
+                <div id="editarPagoCampos">
+                    <div class="form-group" style="background: rgba(211, 47, 47, 0.1); padding: 1rem; border-radius: 4px; border: 1px solid var(--accent-color); margin-bottom: 1rem;">
+                        <label style="margin: 0; display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                            <input type="checkbox" id="editarCheckInscripcion">
+                            <span><strong>Inscripción</strong></span>
+                        </label>
+                        <small id="notaEditarInscripcion" class="text-muted mt-1" style="display:block; margin-left: 1.5rem;"></small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="editarPagoPlan">Plan</label>
+                        <select id="editarPagoPlan" required>
+                            <option value="" disabled>Elige un plan...</option>
+                            <!-- Se llena desde la tabla planes (js/pagos.js) -->
+                        </select>
+                        <small id="notaEditarPlan" class="text-muted mt-1" style="display:block;"></small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="editarPagoMotivo">Motivo de la corrección (obligatorio)</label>
+                        <textarea id="editarPagoMotivo" rows="2" maxlength="500" placeholder="Ej.: se cobró mensual, era semana"></textarea>
+                    </div>
+
+                    <div class="form-group mt-2 mb-2" style="background-color: var(--bg-color); padding: 1rem; border-radius: 4px; text-align: center;">
+                        <h3 style="margin:0;">Nuevo total (estimado): <span id="editarPagoTotal" class="text-accent">$0.00 MXN</span></h3>
+                    </div>
+
+                    <button type="submit" class="btn" id="btnRevisarEdicionPago">Revisar cambios</button>
                 </div>
 
-                <div class="form-group">
-                    <label for="editarPagoPlan">Seleccionar Plan</label>
-                    <select id="editarPagoPlan" required>
-                        <option value="" disabled>Elige un plan...</option>
-                        <!-- Se llena desde la tabla planes (js/pagos.js) -->
-                    </select>
+                <div id="editarPagoConfirmacion" style="display:none;">
+                    <h3 class="mb-2">Confirma los cambios</h3>
+                    <ul id="editarPagoResumen" style="margin: 0 0 1rem 1.2rem; line-height: 1.6;"></ul>
+                    <small class="text-muted" style="display:block; margin-bottom: 1rem;">El monto final y la vigencia los calcula la base de datos.</small>
+                    <button type="button" class="btn" id="btnConfirmarEdicionPago">Confirmar y guardar</button>
+                    <button type="button" class="btn" id="btnVolverEdicionPago" style="margin-top: 0.5rem; background-color: #555;">Volver</button>
                 </div>
 
-                <div class="form-group mt-2 mb-2" style="background-color: var(--bg-color); padding: 1rem; border-radius: 4px; text-align: center;">
-                    <h3 style="margin:0;">Nuevo total: <span id="editarPagoTotal" class="text-accent">$0.00 MXN</span></h3>
-                </div>
-
-                <div id="editarPagoMsg" style="display:none; font-weight: bold;" class="mb-2"></div>
-                <button type="submit" class="btn" id="btnGuardarEdicionPago">Guardar Cambios</button>
+                <div id="editarPagoMsg" style="display:none; font-weight: bold;" class="mt-2"></div>
             </form>
         </div>
     </div>

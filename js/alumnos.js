@@ -1,4 +1,6 @@
 let alumnosDataCache = [];
+// Rol de la sesión: solo decide qué botones se ven (las RPC lo imponen igual).
+let rolActual = null;
 let currentPage = 1;
 const pageSize = 10;
 
@@ -118,13 +120,17 @@ async function cargarAlumnos() {
     if (!tbody) return;
 
     try {
-        const { data, error } = await supabaseClient
-            .from('alumnos')
-            .select('*')
-            .order('fecha_alta', { ascending: false });
+        const [{ data, error }, rol] = await Promise.all([
+            supabaseClient
+                .from('alumnos')
+                .select('*')
+                .order('fecha_alta', { ascending: false }),
+            obtenerMiRol()
+        ]);
 
         if (error) throw error;
         alumnosDataCache = data || [];
+        rolActual = rol;
         
         renderizarTabla();
     } catch (err) {
@@ -187,6 +193,11 @@ function renderizarTabla() {
         if (estadoLogico === 'activo') badgeClass = 'activo';
         if (estadoLogico === 'vencido') badgeClass = 'vencido';
 
+        // «Editar pago» solo para el admin (fila 11 de docs/permisos.md).
+        const botonEditar = rolActual === 'admin'
+            ? `<button type="button" class="btn-small" style="margin-top:0.4rem; background-color: #555;" data-accion="editar-pago" data-id="${escapeHtml(alumno.id)}">Editar pago</button>`
+            : '';
+
         const tr = document.createElement('tr');
         tr.innerHTML = `
             <td><strong>${escapeHtml(alumno.nombre_completo)}</strong><br><small>${escapeHtml(alumno.telefono)}</small></td>
@@ -196,7 +207,7 @@ function renderizarTabla() {
             <td>${vigencia.dias > 0 ? vigencia.dias + ' días' : '-'}</td>
             <td>
                 <button type="button" class="btn-small" data-accion="cobrar" data-id="${escapeHtml(alumno.id)}">Cobrar</button>
-                <button type="button" class="btn-small" style="margin-top:0.4rem; background-color: #555;" data-accion="editar-pago" data-id="${escapeHtml(alumno.id)}">Editar pago</button>
+                ${botonEditar}
             </td>
         `;
         tbody.appendChild(tr);

@@ -87,6 +87,25 @@ async function handleLogin(e) {
     }
 }
 
+// Rol de la sesión ('admin' | 'recepcion' | 'coach' | null), una vez por
+// página. Solo sirve para mostrar u ocultar controles: los permisos reales los
+// imponen RLS y las RPC.
+let miRolPromesa = null;
+
+function obtenerMiRol() {
+    if (!miRolPromesa) {
+        miRolPromesa = supabaseClient.rpc('mi_rol').then(({ data, error }) => {
+            if (error) {
+                console.error('No se pudo leer el rol:', error);
+                miRolPromesa = null; // reintenta en la siguiente llamada
+                return null;
+            }
+            return data;
+        });
+    }
+    return miRolPromesa;
+}
+
 // Helper para hacer logout si lo ocupamos más adelante
 async function handleLogout() {
     await supabaseClient.auth.signOut();
