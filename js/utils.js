@@ -16,6 +16,15 @@ function escapeHtml(valor) {
         .replace(/'/g, '&#39;');
 }
 
+// Teléfono como lo guarda la BD (SEC-17: exactamente 10 dígitos).
+// Quita todo lo que no sea dígito; con 12 dígitos que empiezan en 52 (lada de
+// México con +52), quita el 52. No valida: quien llama revisa que queden 10.
+function normalizarTelefono(texto) {
+    const digitos = String(texto || '').replace(/\D/g, '');
+    if (digitos.length === 12 && digitos.startsWith('52')) return digitos.slice(2);
+    return digitos;
+}
+
 // Calcula el estado y los días restantes de una vigencia
 function calcularDiasRestantes(fechaHasta) {
     if (!fechaHasta) return { estado: 'Sin plan', dias: 0 };

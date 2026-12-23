@@ -63,12 +63,28 @@ async function registrarAlumno(e) {
     const msg = document.getElementById('altaMsg');
     
     const nombre = document.getElementById('nombre').value.trim();
-    const telefono = document.getElementById('telefono').value.trim();
+    const telefono = normalizarTelefono(document.getElementById('telefono').value);
     const email = document.getElementById('email').value.trim();
     const modalidad = document.getElementById('modalidad').value;
     const condicion = document.getElementById('condicion').value.trim() || "Ninguna";
     const contacto_nombre = document.getElementById('contacto_emergencia').value.trim() || null;
-    const contacto_tel = document.getElementById('contacto_telefono').value.trim() || null;
+    // Vacío sigue llegando como null; si no, se normaliza igual que el principal.
+    const contactoTelTexto = document.getElementById('contacto_telefono').value.trim();
+    const contacto_tel = contactoTelTexto ? normalizarTelefono(contactoTelTexto) : null;
+
+    // La BD exige 10 dígitos (SEC-17); se avisa aquí para no mandar el insert.
+    let errorTelefono = '';
+    if (telefono.length !== 10) {
+        errorTelefono = 'El teléfono debe tener 10 dígitos';
+    } else if (contacto_tel !== null && contacto_tel.length !== 10) {
+        errorTelefono = 'El teléfono de emergencia debe tener 10 dígitos';
+    }
+    if (errorTelefono) {
+        msg.style.display = 'block';
+        msg.style.color = 'var(--accent-color)';
+        msg.textContent = '❌ ' + errorTelefono;
+        return;
+    }
     
     btn.disabled = true;
     btn.textContent = 'Guardando...';
