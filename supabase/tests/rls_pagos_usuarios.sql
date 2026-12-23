@@ -99,28 +99,37 @@ begin
 end $$;
 
 -- ==========================================
--- 4) Actualizar pagos: recepcion 0 filas; admin 1
+-- 4) Nadie actualiza pagos directo (SEC-12): ni recepcion ni admin.
+--    Sin GRANT de UPDATE el error es permission denied, no «0 filas».
+--    Editar un pago es solo por editar_pago_htc (pruebas en editar_pago.sql).
 -- ==========================================
-set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
-
 do $$
-declare n int;
+declare
+  r record;
 begin
-  update public.pagos set monto_total = 1 where id = '00000000-0000-0000-0000-0000000000e1';
-  get diagnostics n = row_count;
-  if n <> 0 then raise exception 'recepcion FALLÓ: actualizó % pagos', n; end if;
-  raise notice 'Caso UPDATE pagos recepcion OK: 0 filas';
-end $$;
+  for r in
+    select * from (values
+      ('00000000-0000-0000-0000-0000000000a2'::uuid, 'recepcion'),
+      ('00000000-0000-0000-0000-0000000000a1'::uuid, 'admin')
+    ) as v(sub, rol)
+  loop
+    perform set_config('request.jwt.claims',
+      json_build_object('sub', r.sub, 'role', 'authenticated')::text, true);
+    if public.mi_rol() is distinct from r.rol then
+      raise exception 'La sesión no es % (mi_rol = %)', r.rol, public.mi_rol();
+    end if;
 
-set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+    begin
+      update public.pagos set editado = true where id = '00000000-0000-0000-0000-0000000000e1';
+      raise exception '% FALLÓ: pudo hacer UPDATE directo en pagos', r.rol;
+    exception when insufficient_privilege then
+      if sqlerrm not like 'permission denied for table pagos%' then
+        raise exception '% FALLÓ: error inesperado (%)', r.rol, sqlerrm;
+      end if;
+    end;
+  end loop;
 
-do $$
-declare n int;
-begin
-  update public.pagos set editado = true where id = '00000000-0000-0000-0000-0000000000e1';
-  get diagnostics n = row_count;
-  if n <> 1 then raise exception 'admin FALLÓ: actualizó % pagos (esperado 1)', n; end if;
-  raise notice 'Caso UPDATE pagos admin OK: 1 fila';
+  raise notice 'Caso UPDATE pagos OK: recepcion y admin reciben permission denied';
 end $$;
 
 -- ==========================================

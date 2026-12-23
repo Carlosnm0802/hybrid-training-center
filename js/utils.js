@@ -36,21 +36,6 @@ function calcularDiasRestantes(fechaHasta) {
     return { estado: 'Activo', dias: diffDays };
 }
 
-// Calcula la nueva fecha de vigencia segun el plan y una fecha base
-function calcularNuevaVigencia(tipoPlan, fechaBase = new Date()) {
-    const hoy = new Date(fechaBase);
-    
-    if (tipoPlan === 'clase') return null; // La clase suelta no da vigencia en días
-    
-    if (tipoPlan === 'semana') {
-        hoy.setDate(hoy.getDate() + 7);
-    } else if (tipoPlan === 'mensual' || tipoPlan === 'combo') {
-        hoy.setDate(hoy.getDate() + 30);
-    }
-    
-    return hoy.toISOString().split('T')[0]; // Formato YYYY-MM-DD
-}
-
 function normalizarTipoPlan(conceptos = []) {
     const plan = conceptos.find((item) => {
         if (!item || !item.concepto) return false;
