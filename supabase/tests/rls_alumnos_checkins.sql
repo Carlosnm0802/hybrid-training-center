@@ -120,15 +120,19 @@ end $$;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 
 do $$
-declare n int;
+declare
+  n int;
+  v_id uuid;
 begin
-  insert into public.alumnos (id, nombre_completo, telefono, email, modalidad)
-  values ('00000000-0000-0000-0000-0000000000c2', 'Alta de recepción', '5500000002', 'alta.recepcion@example.com', 'hibrido');
+  -- SEC-23: sin GRANT en `id`; lo pone la BD y se toma con returning.
+  insert into public.alumnos (nombre_completo, telefono, email, modalidad)
+  values ('Alta de recepción', '5500000002', 'alta.recepcion@example.com', 'hibrido')
+  returning id into v_id;
   get diagnostics n = row_count;
   if n <> 1 then raise exception 'recepcion FALLÓ: insertó % alumnos', n; end if;
 
   update public.alumnos set telefono = '5511111111'
-  where id in ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000c2');
+  where id in ('00000000-0000-0000-0000-0000000000c1', v_id);
   get diagnostics n = row_count;
   if n <> 2 then raise exception 'recepcion FALLÓ: actualizó % alumnos (esperado 2)', n; end if;
 

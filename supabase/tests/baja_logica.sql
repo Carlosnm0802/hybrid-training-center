@@ -104,7 +104,8 @@ begin
   select activo into v from public.alumnos where id = '00000000-0000-0000-0000-0000000000c3';
   if v is distinct from true then raise exception 'recepcion FALLÓ: activo quedó en %', v; end if;
 
-  -- Alta ya dada de baja: no
+  -- Alta ya dada de baja: no. Desde SEC-23 nadie autenticado tiene GRANT de
+  -- INSERT en `activo` (permission denied antes de llegar al trigger).
   begin
     insert into public.alumnos (nombre_completo, telefono, email, modalidad, activo)
     values ('Alta inactiva', '5500000009', 'inactiva@example.com', 'boxeo', false);
@@ -112,11 +113,13 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  -- Alta normal (activo por default o true explícito): sí
-  insert into public.alumnos (nombre_completo, telefono, email, modalidad, activo)
-  values ('Alta activa', '5500000010', 'activa@example.com', 'boxeo', true);
+  -- Alta normal: sin `activo`, nace activa por el default.
+  insert into public.alumnos (nombre_completo, telefono, email, modalidad)
+  values ('Alta activa', '5500000010', 'activa@example.com', 'boxeo')
+  returning activo into v;
   get diagnostics n = row_count;
   if n <> 1 then raise exception 'recepcion FALLÓ: alta activa insertó % filas', n; end if;
+  if v is distinct from true then raise exception 'recepcion FALLÓ: el alta nació con activo = %', v; end if;
 
   raise notice 'Caso recepcion OK: edita teléfono, no cambia activo, no da de alta inactivos';
 end $$;
