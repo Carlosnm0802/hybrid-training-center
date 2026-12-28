@@ -232,3 +232,18 @@ Requisitos: Docker Desktop abierto y Node 18 o superior.
 - Las llaves que imprime `supabase start` son las predeterminadas de cualquier instalación local: no sirven en producción y no se suben al repo.
 - El Studio local no tiene contraseña y queda visible en tu red: no lo dejes corriendo en redes públicas.
 - Todo cambio de base de datos va en una migración nueva (`npx supabase migration new <nombre>`), y se prueba con `db reset` antes del PR.
+
+### Pruebas de la base de datos
+
+Con la BD local levantada (`npx supabase start`):
+
+```bash
+supabase/tests/run_all.sh
+```
+
+- Hace `db reset` de la BD **local**, corre cada `supabase/tests/*.sql` en orden, se detiene en la primera que falle e imprime `Pasaron N de M pruebas`. Sale con 0 si todas pasan.
+- Solo corre en local: no recibe argumentos y se niega a correr con `--remote` o con una URL de base de datos.
+- Para correr un archivo suelto sin reset:
+  `docker exec -i supabase_db_hybrid-training-center psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/<archivo>.sql`
+- Cada prueba corre en `begin … rollback`: no deja datos y no depende de los que ya haya en la BD local.
+- Los permisos por rol (sin rol no lee nada; nadie edita, inserta ni borra pagos directo; solo el admin edita por la RPC) están en `rls_*.sql` y `editar_pago.sql`.

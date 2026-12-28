@@ -8,6 +8,8 @@
 -- Todos los pagos tienen el mismo now() de la transacción: el «último» lo
 -- decide el folio, igual que el desempate de la RPC.
 -- Cada caso imprime: caso | esperado | obtenido.
+-- No depende de los datos que ya haya en la BD (SEC-19): la bitácora se
+-- cuenta solo sobre los pagos que crea la prueba.
 
 begin;
 
@@ -319,6 +321,7 @@ declare
   e public.pagos_ediciones%rowtype;
   v_hoy date := (select hoy from ref);
   v_n int;
+  v_pagos uuid[];
 begin
   select * into e from public.pagos_ediciones
   where pago_id = pg_temp.pago((select folio from f where n = '01'));
@@ -352,10 +355,15 @@ begin
   raise notice 'TABLA | 17c coach lee la bitácora | 0 filas | % filas', v_n;
   if v_n <> 0 then raise exception '17c FALLÓ'; end if;
 
+  -- Ids de los pagos de esta prueba, como postgres (admin no lee la temp f).
+  select array_agg(id) into v_pagos from public.pagos
+  where folio in (select folio from f) or folio = 'HTC-V1-PRUEBA';
+
   perform pg_temp.como('00000000-0000-0000-0000-0000000000e1');
-  select count(*) into v_n from public.pagos_ediciones;
+  select count(*) into v_n from public.pagos_ediciones pe
+  where pe.pago_id = any (v_pagos);
   reset role;
-  raise notice 'TABLA | 17d admin lee la bitácora | 11 filas (ediciones OK) | % filas', v_n;
+  raise notice 'TABLA | 17d admin lee la bitácora de los pagos de prueba | 11 filas (ediciones OK) | % filas', v_n;
   if v_n <> 11 then raise exception '17d FALLÓ'; end if;
 end $$;
 
