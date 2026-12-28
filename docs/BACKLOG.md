@@ -43,13 +43,13 @@ Prioridades: **P0** seguridad e integridad · **P1** operación · **ARQ** arqui
 | SEC-18 | Fijar versiones de CDN | 30 | Versión exacta en las 5 páginas (temporal hasta ARQ-02) | — |
 | SEC-19 | Prueba de permisos por rol | 60 | Script demuestra: sin rol no lee; coach no edita pagos; nadie borra pagos | SEC-05, SEC-11 |
 | SEC-20 | Cuentas individuales | 30 | Una cuenta por persona; contraseña mínima en Auth | SEC-01 |
-| OPS-03 | Separar demo y producción | 60 | Proyecto de producción aparte; repo público apunta a demo | SEC-19 |
+| OPS-03 | App en Cloudflare y portafolio en Pages | 60 | Sin proyecto demo (plan gratuito: 2 activos). App como Worker de Cloudflare desde `main`; `supabaseClient.js` elige BD por dominio exacto y cualquier otro dominio no se conecta; `.assetsignore` publica solo la app; `portafolio/` estático en GitHub Pages con Actions; `docs/despliegue.md` | SEC-19 |
 | OPS-04 | Aviso de privacidad (borrador) | 60 | Simplificado en el alta + integral enlazado; revisado por el dueño | — |
 
 ## Ene 5–11
 | ID | Ticket | Min | Hecho cuando | Depende |
 |---|---|---|---|---|
-| ARQ-02 | Vite multipágina + deploy con Actions | 60 | `npm run dev/build`; deps por npm; Actions publica `dist/` | SEC-19 |
+| ARQ-02 | Vite multipágina + deploy a Cloudflare | 60 | `npm run dev/build`; deps por npm (fin de los CDN de SEC-18); el Worker de Cloudflare publica `dist/` (build `npm run build`, assets `dist`), no GitHub Pages | SEC-19 |
 | ARQ-03 | utils, auth y checkin a módulos ES | 60 | `lib/fechas.js`, `lib/html.js`; sin `window.*` en checkin | ARQ-02 |
 | ARQ-04 | alumnos, pagos y dashboard a módulos ES | 60 | Sin globales ni onclick inline en todo el proyecto | ARQ-03 |
 | QA-01 | Configurar pruebas | 30 | `npm test` corre sobre `src/lib/` | ARQ-03 |
@@ -59,7 +59,7 @@ Prioridades: **P0** seguridad e integridad · **P1** operación · **ARQ** arqui
 ## Ene 12–18
 | ID | Ticket | Min | Hecho cuando | Depende |
 |---|---|---|---|---|
-| ARQ-05 | Capa `services/` + `.env` | 60 | Solo `services/` usa Supabase; `.env.example` en el repo | ARQ-04 |
+| ARQ-05 | Capa `services/` + `.env` | 60 | Solo `services/` usa Supabase; `.env.example` en el repo; las variables `.env` por entorno reemplazan el selector por dominio de OPS-03 en `supabaseClient.js` | ARQ-04 |
 | QA-02 | Pruebas de fechas y estado | 60 | Casos con fechas fijas, incluida 23:00 hora de México | QA-01 |
 | QA-03 | Unificar estado del alumno | 45 | `estadoAlumno()` en `lib/estado.js` usada en alumnos y check-in | QA-02 |
 | OPS-06 | Recibo imprimible | 60 | `recibo.html?folio=…` con botón de imprimir | ARQ-05 |

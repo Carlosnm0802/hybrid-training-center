@@ -1,0 +1,138 @@
+/* Portafolio de HTC. Mismos colores que la app (assets/css/styles.css), copiados
+   aquí porque GitHub Pages solo publica esta carpeta. */
+:root {
+    --bg-color: #1a1a1a;
+    --surface-color: #2a2a2a;
+    --text-color: #f0f0f0;
+    --text-muted: #a0a0a0;
+    --accent-color: #d32f2f;
+    --accent-hover: #b71c1c;
+    --border-color: #444;
+    --font-family: system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: var(--bg-color);
+    color: var(--text-color);
+    font-family: var(--font-family);
+    line-height: 1.6;
+}
+
+a { color: var(--text-color); }
+
+code {
+    background: var(--surface-color);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    padding: 0 0.3em;
+    font-size: 0.9em;
+}
+
+.portada, main, footer {
+    max-width: 60rem;
+    margin: 0 auto;
+    padding: 0 1.5rem;
+}
+
+.portada {
+    padding-top: 4rem;
+    padding-bottom: 2rem;
+    border-bottom: 3px solid var(--accent-color);
+}
+
+.etiqueta {
+    color: var(--accent-color);
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin: 0;
+}
+
+h1 { font-size: clamp(2rem, 5vw, 3rem); margin: 0.25rem 0 0.5rem; }
+
+.bajada { color: var(--text-muted); font-size: 1.15rem; max-width: 45rem; }
+
+.boton {
+    display: inline-block;
+    background: var(--accent-color);
+    color: #fff;
+    text-decoration: none;
+    font-weight: bold;
+    padding: 0.7rem 1.4rem;
+    border-radius: 6px;
+}
+
+.boton:hover, .boton:focus-visible { background: var(--accent-hover); }
+
+section { padding: 2.5rem 0 0.5rem; }
+
+h2 { border-left: 4px solid var(--accent-color); padding-left: 0.75rem; }
+
+.tarjetas {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 1rem;
+}
+
+.tarjetas li, .lista-seguridad li {
+    background: var(--surface-color);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 1rem;
+}
+
+.tarjetas h3 { margin: 0 0 0.25rem; font-size: 1.05rem; }
+.tarjetas p { margin: 0; color: var(--text-muted); }
+
+.lista-seguridad { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
+
+.diagrama { margin: 0; }
+.diagrama svg { width: 100%; height: auto; display: block; }
+.diagrama figcaption, .nota { color: var(--text-muted); }
+
+.caja { fill: var(--surface-color); stroke: var(--border-color); stroke-width: 1.5; }
+.caja.acento { stroke: var(--accent-color); stroke-width: 2; }
+.caja.tenue { stroke-dasharray: 4 3; }
+.sub { fill: var(--bg-color); stroke: var(--border-color); }
+.linea { stroke: var(--text-muted); stroke-width: 1.5; fill: none; }
+.punta { fill: var(--text-muted); }
+.t { fill: var(--text-color); font: bold 15px var(--font-family); text-anchor: middle; }
+.st { fill: var(--text-muted); font: 12px var(--font-family); text-anchor: middle; }
+
+.galeria {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: 1rem;
+}
+
+.pendiente { margin: 0; }
+.pendiente figcaption { color: var(--text-muted); margin-top: 0.4rem; }
+
+.marco {
+    aspect-ratio: 16 / 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px dashed var(--border-color);
+    border-radius: 8px;
+    background: var(--surface-color);
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.video { margin-top: 1rem; }
+.video .marco { aspect-ratio: 16 / 9; }
+
+footer {
+    margin-top: 3rem;
+    padding-top: 1.5rem;
+    padding-bottom: 3rem;
+    border-top: 1px solid var(--border-color);
+    color: var(--text-muted);
+}

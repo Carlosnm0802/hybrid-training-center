@@ -1,4 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
+    if (!supabaseClient) return; // OPS-03: sitio sin base de datos (aviso en supabaseClient.js)
     // Si auth.js pasa checkSession (el cual redirige si no hay sesión),
     // procedemos a cargar el dashboard.
     cargarDashboard();

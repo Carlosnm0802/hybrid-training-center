@@ -1,5 +1,9 @@
 # Hybrid Training Center — Sistema de Gestión de Membresías
 
+- **App del gimnasio** (solo personal, con cuenta): https://hybrid-training-center.carlosnaresmon.workers.dev
+- **Portafolio** (caso de estudio, sin base de datos): https://carlosnm0802.github.io/hybrid-training-center/
+- Despliegue y entornos: [`docs/despliegue.md`](docs/despliegue.md)
+
 ## 1. Contexto del proyecto
 
 Hybrid Training Center es un gimnasio de reciente apertura (entrenamiento híbrido + boxeo) con 50-80 alumnos activos y potencial de crecimiento. Actualmente el control de membresías se hace con **recibos de papel + cuaderno de recepción**, sin ninguna persistencia de datos: si un alumno pierde su recibo, no hay forma de verificar su historial de pagos.
@@ -16,7 +20,7 @@ Este proyecto reemplaza ese proceso con una plataforma web ligera que digitaliza
 
 - **Frontend:** HTML + CSS + JavaScript vanilla (mismo patrón que el proyecto AegonPerfumes)
 - **Backend:** Supabase (Auth, Postgres, Edge Functions, Storage si se necesita)
-- **Hosting:** GitHub Pages (sitio estático — por eso NO hay servidor propio; toda la lógica de negocio vive en Supabase Edge Functions, no en un backend Node/FastAPI)
+- **Hosting:** la app es un sitio estático publicado como Worker de Cloudflare (sin servidor propio; las reglas de negocio viven en funciones SQL de Supabase). GitHub Pages publica solo el portafolio (`portafolio/`). Detalle en `docs/despliegue.md` (OPS-03)
 - **Email transaccional (fase 2, no bloquea el MVP de hoy):** Resend, llamado desde una Edge Function
 - **Sin frameworks de frontend** (no React, no Vue) — es una decisión explícita del desarrollador, no un olvido
 
@@ -229,7 +233,17 @@ Requisitos: Docker Desktop abierto y Node 18 o superior.
 | `npx supabase stop` | Apaga los contenedores (los datos se conservan) |
 
 - Los servicios que HTC no usa (realtime, storage, correo local, edge functions y analytics) están desactivados en `supabase/config.jsonc`.
-- Las llaves que imprime `supabase start` son las predeterminadas de cualquier instalación local: no sirven en producción y no se suben al repo.
+- Las llaves que imprime `supabase start` son las predeterminadas de cualquier instalación local y no sirven en producción. Solo la **publicable** local está en `js/supabaseClient.js`; la secreta y la `service_role` nunca se suben al repo.
+
+### Probar la app en local
+
+Con la BD local levantada, sirve la raíz del repo y ábrela en `localhost`:
+
+```bash
+python3 -m http.server 8000   # luego abre http://localhost:8000
+```
+
+`js/supabaseClient.js` se conecta solo a Supabase local cuando el dominio es `localhost` o `127.0.0.1`; **no hay que editarlo**. En el dominio de producción usa el proyecto real, y en cualquier otro dominio (vistas previas, `github.io`, `file://`) no se conecta a nada y muestra un aviso. Para entrar, crea un usuario local como dice `docs/despliegue.md` («Capturas y video»).
 - El Studio local no tiene contraseña y queda visible en tu red: no lo dejes corriendo en redes públicas.
 - Todo cambio de base de datos va en una migración nueva (`npx supabase migration new <nombre>`), y se prueba con `db reset` antes del PR.
 

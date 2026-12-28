@@ -1,4 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
+    if (!supabaseClient) return; // OPS-03: sitio sin base de datos (aviso en supabaseClient.js)
     // Verificar sesión activa
     checkSession();
 
