@@ -3,6 +3,8 @@
 --   docker exec -i supabase_db_hybrid-training-center \
 --     psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/rls_alumnos_checkins.sql
 -- Todo corre dentro de una transacción con rollback: no deja datos.
+-- No depende de los datos que ya haya en la BD (SEC-19): los conteos se
+-- filtran por los ids que crea la prueba.
 --
 -- Ojo: un SELECT/UPDATE/DELETE filtrado por RLS no da error, solo afecta
 -- 0 filas; por eso se comprueba el número de filas con GET DIAGNOSTICS.
@@ -80,8 +82,8 @@ set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a3","r
 do $$
 declare n int;
 begin
-  select count(*) into n from public.alumnos;
-  if n <> 1 then raise exception 'coach FALLÓ: ve % alumnos (esperado 1)', n; end if;
+  select count(*) into n from public.alumnos where id = '00000000-0000-0000-0000-0000000000c1';
+  if n <> 1 then raise exception 'coach FALLÓ: ve % del alumno de prueba (esperado 1)', n; end if;
 
   -- SEC-16: sin GRANT INSERT en checkins, ni siquiera a su propio nombre
   begin
@@ -94,8 +96,9 @@ begin
     end if;
   end;
 
-  select count(*) into n from public.checkins;
-  if n <> 1 then raise exception 'coach FALLÓ: ve % check-ins (esperado 1)', n; end if;
+  -- y el INSERT rechazado no dejó otro check-in del alumno de prueba
+  select count(*) into n from public.checkins where alumno_id = '00000000-0000-0000-0000-0000000000c1';
+  if n <> 1 then raise exception 'coach FALLÓ: ve % check-ins del alumno de prueba (esperado 1)', n; end if;
 
   -- No da de alta alumnos
   begin

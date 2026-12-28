@@ -3,6 +3,14 @@
 --   docker exec -i supabase_db_hybrid-training-center \
 --     psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/rls_pagos_usuarios.sql
 -- Todo corre dentro de una transacción con rollback: no deja datos.
+-- No depende de los datos que ya haya en la BD (SEC-19): los conteos de lo
+-- que sí se ve se filtran por los ids que crea la prueba; «ve 0» se cuenta
+-- sobre toda la tabla.
+--
+-- SEC-19 (permisos por rol): sin rol no lee usuarios, pagos ni la bitácora
+-- (§2); nadie, ni coach, hace UPDATE directo en pagos (§4); nadie inserta
+-- pagos sin la RPC ni los borra, tampoco sin rol ni anon (§5). Coach y
+-- recepción tampoco editan por la RPC: editar_pago.sql, caso 11.
 --
 -- Ojo: un SELECT/UPDATE/DELETE filtrado por RLS no da error, solo afecta
 -- 0 filas; por eso se comprueba el número de filas con GET DIAGNOSTICS.
@@ -65,11 +73,14 @@ begin
   select count(*) into n from public.pagos;
   if n <> 0 then raise exception 'Sin rol FALLÓ: ve % pagos', n; end if;
 
-  raise notice 'Caso sin rol OK: ve 0 usuarios y 0 pagos';
+  select count(*) into n from public.pagos_ediciones;
+  if n <> 0 then raise exception 'Sin rol FALLÓ: ve % ediciones de pagos', n; end if;
+
+  raise notice 'Caso sin rol OK: ve 0 usuarios, 0 pagos y 0 ediciones de pagos';
 end $$;
 
 -- ==========================================
--- 3) Ver pagos: coach 0; recepcion y admin sí
+-- 3) Ver pagos: coach 0 (en toda la tabla); recepcion y admin ven el de prueba
 -- ==========================================
 do $$
 declare
@@ -89,17 +100,21 @@ begin
       raise exception 'La sesión no es % (mi_rol = %)', r.rol, public.mi_rol();
     end if;
 
-    select count(*) into n from public.pagos;
+    if r.esperado = 0 then
+      select count(*) into n from public.pagos;
+    else
+      select count(*) into n from public.pagos where id = '00000000-0000-0000-0000-0000000000e1';
+    end if;
     if n <> r.esperado then
       raise exception '% FALLÓ: ve % pagos (esperado %)', r.rol, n, r.esperado;
     end if;
   end loop;
 
-  raise notice 'Caso SELECT pagos OK: coach ve 0, recepcion y admin ven 1';
+  raise notice 'Caso SELECT pagos OK: coach ve 0, recepcion y admin ven el pago de prueba';
 end $$;
 
 -- ==========================================
--- 4) Nadie actualiza pagos directo (SEC-12): ni recepcion ni admin.
+-- 4) Nadie actualiza pagos directo (SEC-12): ni recepcion, ni admin, ni coach.
 --    Sin GRANT de UPDATE el error es permission denied, no «0 filas».
 --    Editar un pago es solo por editar_pago_htc (pruebas en editar_pago.sql).
 -- ==========================================
@@ -110,7 +125,8 @@ begin
   for r in
     select * from (values
       ('00000000-0000-0000-0000-0000000000a2'::uuid, 'recepcion'),
-      ('00000000-0000-0000-0000-0000000000a1'::uuid, 'admin')
+      ('00000000-0000-0000-0000-0000000000a1'::uuid, 'admin'),
+      ('00000000-0000-0000-0000-0000000000a3'::uuid, 'coach')
     ) as v(sub, rol)
   loop
     perform set_config('request.jwt.claims',
@@ -129,45 +145,69 @@ begin
     end;
   end loop;
 
-  raise notice 'Caso UPDATE pagos OK: recepcion y admin reciben permission denied';
+  raise notice 'Caso UPDATE pagos OK: recepcion, admin y coach reciben permission denied';
 end $$;
 
 -- ==========================================
--- 5) Nadie inserta pagos directo ni borra pagos
+-- 5) Nadie inserta pagos directo ni borra pagos: admin, recepcion, coach,
+--    autenticado sin fila en usuarios y anon. Sin GRANT de INSERT/DELETE el
+--    error es permission denied. El INSERT lleva datos válidos (conceptos no
+--    vacíos, monto > 0) para que el rechazo sea por permiso y no por un CHECK.
 -- ==========================================
 do $$
 declare
   r record;
+  n int;
 begin
   for r in
     select * from (values
-      ('00000000-0000-0000-0000-0000000000a1'::uuid, 'admin'),
-      ('00000000-0000-0000-0000-0000000000a2'::uuid, 'recepcion'),
-      ('00000000-0000-0000-0000-0000000000a3'::uuid, 'coach')
-    ) as v(sub, rol)
+      ('00000000-0000-0000-0000-0000000000a1', 'authenticated', 'admin'),
+      ('00000000-0000-0000-0000-0000000000a2', 'authenticated', 'recepcion'),
+      ('00000000-0000-0000-0000-0000000000a3', 'authenticated', 'coach'),
+      ('00000000-0000-0000-0000-0000000000a4', 'authenticated', null),
+      (null,                                   'anon',          null)
+    ) as v(sub, rol_db, rol)
   loop
+    perform set_config('role', r.rol_db, true);
     perform set_config('request.jwt.claims',
-      json_build_object('sub', r.sub, 'role', 'authenticated')::text, true);
-    if public.mi_rol() is distinct from r.rol then
-      raise exception 'La sesión no es % (mi_rol = %)', r.rol, public.mi_rol();
+      json_build_object('sub', r.sub, 'role', r.rol_db)::text, true);
+    if r.rol_db = 'authenticated' and public.mi_rol() is distinct from r.rol then
+      raise exception 'La sesión no es % (mi_rol = %)', coalesce(r.rol, 'sin rol'), public.mi_rol();
     end if;
 
     begin
       insert into public.pagos (folio, alumno_id, conceptos, monto_total, registrado_por)
-      values ('PRUEBA-' || r.rol, '00000000-0000-0000-0000-0000000000c1',
-              '[]'::jsonb, 1, r.sub);
-      raise exception '% FALLÓ: insertó un pago directo', r.rol;
-    exception when insufficient_privilege then null;
+      values ('PRUEBA-' || coalesce(r.rol, r.rol_db || '-sinrol'), '00000000-0000-0000-0000-0000000000c1',
+              '[{"concepto":"mensual","monto":450}]'::jsonb, 450,
+              coalesce(r.sub, '00000000-0000-0000-0000-0000000000a1')::uuid);
+      raise exception '% FALLÓ: insertó un pago directo', coalesce(r.rol, r.rol_db || ' sin rol');
+    exception when insufficient_privilege then
+      if sqlerrm not like 'permission denied for table pagos%' then
+        raise exception '% FALLÓ: error inesperado en INSERT (%)', coalesce(r.rol, r.rol_db || ' sin rol'), sqlerrm;
+      end if;
     end;
 
     begin
-      delete from public.pagos;
-      raise exception '% FALLÓ: tiene DELETE en pagos', r.rol;
-    exception when insufficient_privilege then null;
+      delete from public.pagos where id = '00000000-0000-0000-0000-0000000000e1';
+      raise exception '% FALLÓ: tiene DELETE en pagos', coalesce(r.rol, r.rol_db || ' sin rol');
+    exception when insufficient_privilege then
+      if sqlerrm not like 'permission denied for table pagos%' then
+        raise exception '% FALLÓ: error inesperado en DELETE (%)', coalesce(r.rol, r.rol_db || ' sin rol'), sqlerrm;
+      end if;
     end;
   end loop;
 
-  raise notice 'Caso INSERT/DELETE pagos OK: nadie inserta directo ni borra';
+  -- El pago de prueba sigue ahí y no se coló ninguno (como postgres).
+  reset role;
+  select count(*) into n from public.pagos where id = '00000000-0000-0000-0000-0000000000e1';
+  if n <> 1 then raise exception 'DELETE FALLÓ: el pago de prueba ya no está'; end if;
+  select count(*) into n from public.pagos where folio like 'PRUEBA-%' and id <> '00000000-0000-0000-0000-0000000000e1';
+  if n <> 0 then raise exception 'INSERT FALLÓ: se colaron % pagos', n; end if;
+
+  -- §6 y §7 siguen como authenticated
+  perform set_config('role', 'authenticated', true);
+
+  raise notice 'Caso INSERT/DELETE pagos OK: admin, recepcion, coach, sin rol y anon reciben permission denied';
 end $$;
 
 -- ==========================================
@@ -191,8 +231,10 @@ begin
     end if;
 
     -- Ve usuarios (lectura permitida a staff)
-    select count(*) into n from public.usuarios;
-    if n <> 3 then raise exception '% FALLÓ: ve % usuarios (esperado 3)', r.rol, n; end if;
+    select count(*) into n from public.usuarios
+    where id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2',
+                 '00000000-0000-0000-0000-0000000000a3');
+    if n <> 3 then raise exception '% FALLÓ: ve % de los 3 usuarios de prueba', r.rol, n; end if;
 
     begin
       insert into public.usuarios (id, nombre, rol)
