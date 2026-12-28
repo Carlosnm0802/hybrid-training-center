@@ -116,14 +116,16 @@ dará 404 en producción.
 
 ## Supabase Auth (proyecto real)
 
-Panel → Authentication → URL Configuration. Debe estar así (no se puede
-comprobar desde el repo; si cambias el dominio, cámbialo aquí también):
+Panel → Authentication → URL Configuration. Estado comprobado el
+2026-12-28 con `npx supabase@3.7.0 config diff` (solo lectura):
 
-- **Site URL**: `https://hybrid-training-center.carlosnaresmon.workers.dev`
-- **Redirect URLs**: `https://hybrid-training-center.carlosnaresmon.workers.dev/**`
+- **Site URL**: `https://hybrid-training-center.carlosnaresmon.workers.dev` ✅
+- **Redirect URLs**: vacía. Hoy no hace falta.
 
-El login es con email y contraseña, así que hoy no hay redirecciones. Estos
-valores importan cuando se agreguen correos de recuperación o invitación.
+El login es con email y contraseña, así que hoy no hay redirecciones. Cuando
+se agreguen correos de recuperación o invitación, agrega
+`https://hybrid-training-center.carlosnaresmon.workers.dev/**` a Redirect URLs.
+Si cambias el dominio, cambia también la Site URL.
 La política de contraseñas y la operación de cuentas están en
 `docs/operacion.md`.
 
