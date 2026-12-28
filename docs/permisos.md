@@ -12,7 +12,7 @@ Esta matriz es la fuente de verdad para las políticas RLS (SEC-04, SEC-05) y la
 | `admin` | Dueño o encargado. Control total, incluido dinero y usuarios. |
 | `recepcion` | Persona en mostrador: alta de alumnos, cobro y check-in. |
 | `coach` | Entrenador: ve quién viene y registra asistencia. |
-| *(sin rol)* | Cuenta de Auth sin fila en `usuarios`. **No ve ni hace nada.** |
+| *(sin rol)* | Cuenta de Auth sin fila en `usuarios`, o con `usuarios.activo = false` (SEC-20). **No ve ni hace nada.** |
 
 ## Matriz
 
@@ -63,3 +63,4 @@ Esta matriz es la fuente de verdad para las políticas RLS (SEC-04, SEC-05) y la
 - La condición médica es un dato sensible: el aviso de privacidad (OPS-04) debe decir que la ven recepción y coaches por seguridad en clase.
 - Las acciones que mueven dinero (9, 11) o cambian estado (6, 7) van por RPC con `mi_rol()`; el front no escribe esas tablas directo.
 - Fila 12: ningún rol borra pagos. Una corrección se hace editando con motivo, nunca borrando.
+- Fila 15 y SEC-20: una cuenta por persona. A quien se va no se le borra la cuenta (sus pagos, check-ins y ediciones apuntan a `usuarios`): se pone `activo = false` y `mi_rol()` devuelve null. Nadie se cambia su propio rol ni se desactiva (trigger `usuarios_proteger_propio`). Procedimiento en `docs/operacion.md`.
