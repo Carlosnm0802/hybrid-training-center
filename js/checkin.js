@@ -8,6 +8,7 @@ let alumnosPorId = new Map();
 let checkinEnCurso = false;
 
 document.addEventListener('DOMContentLoaded', () => {
+    if (!supabaseClient) return; // OPS-03: sitio sin base de datos (aviso en supabaseClient.js)
     // Delegación: un solo listener para los botones que se pintan en resultados
     // (sin onclick inline).
     const resultados = document.getElementById('resultadosCheckin');

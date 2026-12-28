@@ -1,0 +1,12 @@
+# OPS-03: el Worker de Cloudflare sirve la raíz del repo («assets.directory: "."»).
+# Solo se publica la app: los 5 HTML, js/ y assets/. Todo lo demás (docs,
+# migraciones, pruebas, portafolio, README…) se queda fuera.
+# Sintaxis de .gitignore: se excluye todo y se vuelve a incluir lo de la app.
+/*
+!/index.html
+!/alta-alumno.html
+!/alumnos.html
+!/checkin.html
+!/dashboard.html
+!/js/
+!/assets/

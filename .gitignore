@@ -6,3 +6,6 @@
 
 # Dependencias de npm
 node_modules/
+
+# Estado local de `wrangler dev` (docs/despliegue.md)
+.wrangler/

@@ -1,4 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
+    if (!supabaseClient) return; // OPS-03: sitio sin base de datos (aviso en supabaseClient.js)
     const modalPago = document.getElementById('modalPago');
     const modalEditar = document.getElementById('modalEditarPago');
 

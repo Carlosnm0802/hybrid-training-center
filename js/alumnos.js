@@ -5,6 +5,7 @@ let currentPage = 1;
 const pageSize = 10;
 
 document.addEventListener('DOMContentLoaded', () => {
+    if (!supabaseClient) return; // OPS-03: sitio sin base de datos (aviso en supabaseClient.js)
     const formAlta = document.getElementById('formAltaAlumno');
     if (formAlta) {
         formAlta.addEventListener('submit', registrarAlumno);

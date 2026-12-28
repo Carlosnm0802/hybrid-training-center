@@ -41,10 +41,27 @@ pages/alumnos.js ──► services/pagos.js ──► rpc crear_pago_htc(alumno
                                                  base = max(hoy MX, vigencia actual))
 ```
 
-## Entornos
+## Entornos (OPS-03)
 
-| Entorno | Supabase | Front |
-|---|---|---|
-| Local | `supabase start` | `npm run dev` |
-| Demo (portafolio) | proyecto demo con datos falsos | GitHub Pages del repo público |
-| Producción (gimnasio) | proyecto separado | build con `.env` de producción |
+No hay proyecto de Supabase de demo (el plan gratuito permite 2 proyectos activos).
+
+| Entorno | Supabase | Front | Dominio |
+|---|---|---|---|
+| Local | `supabase start` (`127.0.0.1:54321`) | `python3 -m http.server` hoy; `npm run dev` desde ARQ-02 | `localhost` / `127.0.0.1` |
+| Producción (gimnasio) | proyecto real | Worker de Cloudflare con archivos estáticos (`npx wrangler deploy` desde `main`) | `hybrid-training-center.carlosnaresmon.workers.dev` |
+| Portafolio | ninguno | GitHub Pages, solo `portafolio/` (`.github/workflows/portafolio.yml`) | `carlosnm0802.github.io/hybrid-training-center` |
+
+### Dónde vive cada cosa
+
+| Qué | Dónde |
+|---|---|
+| App (5 HTML, `js/`, `assets/`) | Repo → Cloudflare Worker. `.assetsignore` deja fuera todo lo demás |
+| Reglas de negocio, permisos y datos | Supabase (Postgres): migraciones en `supabase/migrations/`, pruebas en `supabase/tests/` |
+| Cuentas del personal | Supabase Auth + `public.usuarios` (`docs/operacion.md`) |
+| Portafolio | `portafolio/` → GitHub Pages |
+| Documentación | `docs/` (no se publica en el Worker) |
+
+`js/supabaseClient.js` elige el destino por el dominio **exacto**. Cualquier
+dominio que no esté en su lista no se conecta a nada y muestra un aviso. Es
+temporal: en ARQ-05 se reemplaza por variables `.env` (`VITE_SUPABASE_URL`,
+`VITE_SUPABASE_PUBLISHABLE_KEY`) por entorno. Detalle en `docs/despliegue.md`.
