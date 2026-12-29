@@ -192,7 +192,7 @@ Sale de `supabase/migrations/`, desde `20261216045434_esquema_inicial.sql` hasta
 No se corrige en OPS-04, que es solo de documentos.
 
 1. **La app no muestra la condición médica ni el contacto de emergencia.** Se guardan en el alta, pero ninguna pantalla los enseña; hoy solo se ven en el panel de Supabase. Así no sirven en una emergencia, que es la razón para pedirlos. Conviene resolverlo o dejar de pedirlos.
-2. **La lista de alumnos descarga esos datos sin usarlos.** `js/alumnos.js` pide todas las columnas (`select('*')`), incluida la condición médica.
+2. **Resuelto en SEC-24: la lista de alumnos descargaba esos datos sin usarlos.** `js/alumnos.js` pedía todas las columnas (`select('*')`), incluida la condición médica. Ahora pide solo las que muestra.
 3. **Si la condición médica se deja vacía, se guarda «Ninguna».** Queda como si el alumno hubiera declarado que no tiene ninguna. OPS-05 debería guardarla vacía (`null`).
 4. **El correo es obligatorio, pero la app no lo usa** después del alta. Hay que tener una razón para pedirlo o hacerlo opcional.
 5. **No hay una pantalla para cumplir solicitudes ARCO.** La edición llega con FUN-01 y no hay eliminación. Mientras tanto, se atienden desde el panel de Supabase.

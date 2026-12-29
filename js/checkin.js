@@ -56,7 +56,7 @@ async function buscarAlumnos(texto) {
         const [{ data, error }, rol] = await Promise.all([
             supabaseClient
                 .from('alumnos')
-                .select('id, nombre_completo, modalidad, tipo_plan_actual, fecha_vigencia_hasta, clase_disponible')
+                .select('id, nombre_completo, modalidad, fecha_vigencia_hasta, clase_disponible')
                 .eq('activo', true)
                 .ilike('nombre_completo', `%${texto.trim()}%`)
                 .limit(5),

@@ -45,6 +45,7 @@ Prioridades: **P0** seguridad e integridad · **P1** operación · **ARQ** arqui
 | SEC-20 | Cuentas individuales | 30 | Una cuenta por persona; contraseña mínima en Auth | SEC-01 |
 | OPS-03 | App en Cloudflare y portafolio en Pages | 60 | Sin proyecto demo (plan gratuito: 2 activos). App como Worker de Cloudflare desde `main`; `supabaseClient.js` elige BD por dominio exacto y cualquier otro dominio no se conecta; `.assetsignore` publica solo la app; `portafolio/` estático en GitHub Pages con Actions; `docs/despliegue.md` | SEC-19 |
 | OPS-04 | Aviso de privacidad ([borrador](aviso-privacidad.md)) | 60 | Simplificado en el alta + integral enlazado; revisado por el dueño | — |
+| SEC-24 | La lista de alumnos pide solo lo que muestra | 30 | alumnos.js, checkin.js y dashboard.js piden a Supabase solo las columnas que usan (nada de `select('*')`); condición médica y contacto de emergencia ya no viajan al navegador en listas. Comprobado en la pestaña Network | OPS-04 |
 
 ## Ene 5–11
 | ID | Ticket | Min | Hecho cuando | Depende |

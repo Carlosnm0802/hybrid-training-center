@@ -85,7 +85,7 @@ function cargarPlanes() {
         planesPromesa = (async () => {
             const { data, error } = await supabaseClient
                 .from('planes')
-                .select('codigo, nombre, tipo, precio, dias, activo');
+                .select('codigo, nombre, tipo, precio, activo');
             if (error) throw error;
 
             planesPorCodigo = {};
@@ -431,7 +431,7 @@ async function guardarEdicionPago() {
         const [{ data: pago }, { data: alumno }] = await Promise.all([
             supabaseClient.from('pagos').select('monto_total').eq('id', pagoEnEdicion.id).single(),
             supabaseClient.from('alumnos')
-                .select('fecha_vigencia_hasta, tipo_plan_actual, clase_disponible')
+                .select('fecha_vigencia_hasta, clase_disponible')
                 .eq('id', pagoEnEdicion.alumnoId).single()
         ]);
 
