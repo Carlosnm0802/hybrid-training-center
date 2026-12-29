@@ -138,9 +138,11 @@ async function cargarAlumnos() {
 
     try {
         const [{ data, error }, rol] = await Promise.all([
+            // SEC-24: solo lo que pinta la tabla. Nunca '*': traería al navegador la
+            // condición médica y el contacto de emergencia.
             supabaseClient
                 .from('alumnos')
-                .select('*')
+                .select('id, nombre_completo, telefono, modalidad, tipo_plan_actual, fecha_vigencia_hasta, clase_disponible')
                 .order('fecha_alta', { ascending: false }),
             obtenerMiRol()
         ]);
